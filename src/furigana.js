@@ -10,6 +10,15 @@ import { recordSeen } from './tracking.js';
 let tokenizer = null;
 let tokenizerLoading = false;
 
+// Reuse the chat tokenizer even when inline readings are hidden.
+export function tokenizeSelection(text) {
+    return tokenizer?.tokenize(text) ?? [];
+}
+
+function canAnnotate() {
+    return tokenizer && (nihongoSettings.readerOnly || nihongoSettings.enabled);
+}
+
 
 /**
  * Checks if a character is a kanji.
@@ -266,7 +275,7 @@ function trackSeenWords(element) {
  * @param {boolean} [force=false] Force re-processing even if already processed
  */
 function processMessageElement(element, force = false) {
-    if (!tokenizer || !nihongoSettings.enabled) return;
+    if (!canAnnotate()) return;
 
     // Track whether this is a first-time process (for word tracking).
     // After SillyTavern's DOMPurify step our first-pass classes are prefixed with `custom-`,
@@ -321,7 +330,7 @@ function processMessageElement(element, force = false) {
  * @param {boolean} [force=false] Force re-processing
  */
 function processAllMessages(force = false) {
-    if (!tokenizer || !nihongoSettings.enabled) return;
+    if (!canAnnotate()) return;
 
     const messageTexts = document.querySelectorAll('#chat .mes .mes_text, #chat .mes .mes_reasoning');
     for (const el of messageTexts) {
@@ -337,7 +346,7 @@ function processAllMessages(force = false) {
  * @param {string} char The kanji character
  */
 export function reprocessMessagesWithKanji(char) {
-    if (!tokenizer || !nihongoSettings.enabled) return;
+    if (!canAnnotate()) return;
     const spans = document.querySelectorAll(
         `#chat .nihongo-kanji[data-kanji="${char}"], #chat .custom-nihongo-kanji[data-kanji="${char}"]`,
     );
@@ -406,7 +415,7 @@ async function loadTokenizer() {
  * @param {boolean} [force=false] Force re-processing
  */
 function onMessageRendered(messageId, force = false) {
-    if (!tokenizer || !nihongoSettings.enabled) return;
+    if (!canAnnotate()) return;
 
     const messageEl = document.querySelector(`#chat .mes[mesid="${messageId}"]`);
     if (!messageEl) return;
@@ -429,7 +438,7 @@ function onMessageRendered(messageId, force = false) {
  * @returns {string} HTML with furigana annotations
  */
 function addFuriganaToHTML(html) {
-    if (!tokenizer || !nihongoSettings.enabled) return html;
+    if (!canAnnotate()) return html;
 
     const container = document.createElement('div');
     container.innerHTML = html;

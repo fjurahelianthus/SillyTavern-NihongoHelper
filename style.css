@@ -2792,9 +2792,12 @@
     overflow-wrap: anywhere;
     user-select: text;
 }
-#nihongo-reader-tip strong { font-size: 1.12em; }
+#nihongo-reader-tip strong { display: block; font-size: 1.14em; line-height: 1.65; }
+#nihongo-reader-tip ruby { ruby-position: over; ruby-align: center; }
+#nihongo-reader-tip rt { font-size: .65em; line-height: 1.1; font-weight: 400; }
+#nihongo-reader-tip div:has(ruby) { align-items: baseline; padding-top: .4em; }
 #nihongo-reader-tip div { display: flex; gap: .9em; padding: .15em 0; }
-#nihongo-reader-tip b { min-width: min(6em, 28vw); font-weight: 500; }
+#nihongo-reader-tip b { min-width: min(5em, 28vw); max-width: 50%; font-weight: 500; }
 #nihongo-reader-tip span { flex: 1; opacity: .86; }
 #nihongo-reader-tip summary, #nihongo-reader-tip small { display: block; opacity: .72; font-size: .86em; }
 #nihongo-reader-tip summary { display: list-item; cursor: pointer; }

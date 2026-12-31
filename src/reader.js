@@ -113,34 +113,84 @@ function element(tag, text) {
 
 const nameLabel = /^(姓氏|地名|车站|组织|公司|产品|作品|名字|女性名|男性名|人名|专名|团体|船名|虚构人物)$/;
 
-function render(tip, word, reading, { key, entries }) {
-    tip.replaceChildren(element('strong', key === word ? word : word + ' → ' + key));
-    const names = element('details', '');
-    let count = 0;
-    const rows = Object.entries(entries);
-    const hasWord = rows.some(([, label]) => !nameLabel.test(label.split('；')[0]));
-    rows.sort(([a], [b]) => Number(hira(b) === reading) - Number(hira(a) === reading));
-    if (reading && !rows.some(([r]) => hira(r) === reading)) {
-        rows.unshift([reading, '']);
+// A dictionary miss (or unavailable shard) must not suppress tokenizer readings.
+export async function resolveSelection(word, reading, base, tokenize, find = lookup, index = readings) {
+    async function search(surface, lemma) {
+        try {
+            return await candidates(surface, lemma, find);
+        } catch (error) {
+            console.warn('NihongoHelper: lookup failed', error);
+            return { key: surface, entries: {} };
+        }
     }
-    for (const [kana, gloss] of rows) {
-        const line = element('div', '');
-        const label = gloss.split('；')[0];
-        const meanings = gloss.split('；').filter(value => !nameLabel.test(value));
-        line.append(element('b', kana), element('span', meanings.join('；') || gloss));
-        if (hasWord && nameLabel.test(label) && hira(kana) !== reading) {
-            names.append(line);
-            count++;
-        } else tip.append(line);
+    const exact = await search(word, base);
+    if (Object.keys(exact.entries).length) return [{ surface: word, reading, ...exact }];
+    const spans = readerSpans(tokenize(word), index);
+    if (!spans.length || spans.map(part => part.surface).join('') !== word) {
+        return [{ surface: word, reading, ...exact }];
     }
-    if (count) {
-        names.prepend(element('summary', '专名读音（' + count + '）'));
-        tip.append(names);
+    const parts = [];
+    for (const span of spans) {
+        const { surface, base: lemma } = span;
+        const result = surface === word && (!lemma || lemma === base) ? exact :
+            /[ぁ-ヿ\p{Script=Han}]/u.test(surface) ? await search(surface, lemma) : { key: surface, entries: {} };
+        parts.push({ surface, reading: spans.length === 1 && reading ? reading : span.reading, ...result });
     }
-    if (!rows.length) tip.append(element('small', '未找到读音'));
+    return parts;
 }
 
-export async function initReader() {
+function appendRuby(parent, word, kana) {
+    if (!kana || !han.test(word)) {
+        parent.append(word);
+        return;
+    }
+    for (const [text, sound] of alignRuby(word, kana)) {
+        if (!sound) {
+            parent.append(text);
+            continue;
+        }
+        const ruby = element('ruby', text);
+        ruby.append(element('rt', sound));
+        parent.append(ruby);
+    }
+}
+
+function render(tip, parts) {
+    const title = element('strong', '');
+    tip.replaceChildren(title);
+    const names = element('details', '');
+    let hasReading = false;
+    for (const { surface, reading, key, entries } of parts) {
+        const rows = Object.entries(entries);
+        rows.sort(([a], [b]) => Number(hira(b) === reading) - Number(hira(a) === reading));
+        const first = rows[0]?.[0];
+        const sound = reading || (key === surface ? first : '');
+        appendRuby(title, surface, sound);
+        hasReading ||= Boolean(sound || first);
+        const hasWord = rows.some(([, label]) => !nameLabel.test(label.split('；')[0]));
+        for (const [kana, gloss] of rows) {
+            const line = element('div', '');
+            const meanings = gloss.split('；').filter(value => !nameLabel.test(value));
+            const primary = key === surface && hira(kana) === hira(sound || '');
+            if (!primary || parts.length > 1) {
+                const label = element('b', '');
+                if (primary) label.append(key);
+                else appendRuby(label, key, kana);
+                line.append(label);
+            }
+            line.append(element('span', meanings.join('；') || gloss));
+            if (hasWord && !meanings.length && !primary) names.append(line);
+            else tip.append(line);
+        }
+    }
+    if (names.childElementCount) {
+        names.prepend(element('summary', '专名读音（' + names.childElementCount + '）'));
+        tip.append(names);
+    }
+    if (!hasReading) tip.append(element('small', '未找到读音'));
+}
+
+export async function initReader(tokenize) {
     const tip = element('aside', '');
     tip.id = 'nihongo-reader-tip';
     tip.hidden = true;
@@ -164,13 +214,13 @@ export async function initReader() {
         timer = setTimeout(async () => {
             let result;
             try {
-                result = await candidates(word, base);
+                result = await resolveSelection(word, reading, base, tokenize);
             } catch (error) {
                 console.warn(error);
-                result = { key: word, entries: {} };
+                result = [{ surface: word, reading, key: word, entries: {} }];
             }
             if (id !== version) return;
-            render(tip, word, reading, result);
+            render(tip, result);
             tip.hidden = false;
             tip.scrollTop = 0;
             position();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { alignRuby, candidates, readerSpans, shardKey } from '../src/reader.js';
+import { alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -28,4 +28,29 @@ test('proper names fill gaps without overriding contextual readings', () => {
     const result = readerSpans(tokens, data('readings'));
     assert.deepEqual(result.map(t => t.reading), ['たかなし','さん','ひとけ','']);
     assert.equal(result.map(t => t.surface).join(''), '小鳥遊さん人気架空語彙外');
+});
+
+test('exact hits keep kana outside ruby without further tokenizing', async () => {
+    const [part] = await resolveSelection('甘えん坊', '', '', () => assert.fail('unexpected split'), find);
+    assert.deepEqual(alignRuby(part.surface, Object.keys(part.entries)[0]),
+        [['甘','あま'], ['えん',''], ['坊','ぼう']]);
+});
+
+test('selection fallback keeps compounds and looks up their glosses', async () => {
+    const tokenize = () => [
+        { surface_form: '一番', reading: 'イチバン' },
+        { surface_form: '特等', reading: 'トクトウ' },
+        { surface_form: '席', reading: 'セキ' },
+    ];
+    const parts = await resolveSelection('一番特等席', '', '', tokenize, find, { 特等席: 'とくとうせき' });
+    assert.deepEqual(parts.map(p => [p.surface, p.reading]), [['一番','いちばん'], ['特等席','とくとうせき']]);
+    assert.match(parts[1].entries['とくとうせき'], /特别席位/);
+});
+
+test('unlisted tokens retain readings and unknown characters stay unannotated', async () => {
+    const parts = await resolveSelection('架空語龍', '', '', () => [
+        { surface_form: '架空語', reading: 'カクウゴ' }, { surface_form: '龍', reading: '*' },
+    ], () => null);
+    assert.deepEqual(parts.map(p => p.reading), ['かくうご', '']);
+    assert.equal(parts.map(p => p.surface).join(''), '架空語龍');
 });

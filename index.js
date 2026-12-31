@@ -1,6 +1,6 @@
 import { initSettings, injectSettingsUI, nihongoSettings } from './src/settings.js';
 import { initReader } from './src/reader.js';
-import { initFurigana } from './src/furigana.js';
+import { initFurigana, tokenizeSelection } from './src/furigana.js';
 import { initKanjiManager } from './src/kanji-manager.js';
 import { loadKanjiState } from './src/kanji-state.js';
 import { injectWandMenu } from './src/wand-menu.js';
@@ -43,7 +43,7 @@ export async function init() {
     initSettings();
     if (nihongoSettings.readerOnly) {
         await injectSettingsUI();
-        await initReader();
+        await initReader(tokenizeSelection);
         await initFurigana();
         initialized = true;
         return;

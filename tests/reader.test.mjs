@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -53,4 +53,11 @@ test('unlisted tokens retain readings and unknown characters stay unannotated', 
     ], () => null);
     assert.deepEqual(parts.map(p => p.reading), ['かくうご', '']);
     assert.equal(parts.map(p => p.surface).join(''), '架空語龍');
+});
+
+test('passive hover ignores particles but explicit lookup remains available', async () => {
+    for (const pos of ['助詞', '助動詞', '記号']) assert.equal(allowsHover(pos), false);
+    for (const pos of ['名詞', '動詞', '形容詞']) assert.equal(allowsHover(pos), true);
+    assert.ok((await candidates('の', '', find)).entries['の']);
+    assert.match(find('上書き')['うわがき'], /覆盖写入/);
 });

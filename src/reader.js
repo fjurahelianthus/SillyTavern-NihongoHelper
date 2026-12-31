@@ -190,6 +190,11 @@ function render(tip, parts) {
     if (!hasReading) tip.append(element('small', '未找到读音'));
 }
 
+// Filtering belongs to passive hover only. Tap and selection are explicit requests.
+export function allowsHover(pos) {
+    return pos !== '助詞' && pos !== '助動詞' && pos !== '記号';
+}
+
 export async function initReader(tokenize) {
     const tip = element('aside', '');
     tip.id = 'nihongo-reader-tip';
@@ -231,7 +236,7 @@ export async function initReader(tokenize) {
         if (pinned || e.buttons || e.pointerType === 'touch') return;
         if (tip.contains(e.target)) return clearTimeout(timer);
         const el = e.target.closest(wordSelector);
-        if (!el || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
+        if (!el || !allowsHover(el.dataset.pos) || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
         show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base);
     });
     document.addEventListener('pointerout', e => {

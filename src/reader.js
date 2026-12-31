@@ -11,6 +11,7 @@ export function isUserContent(node) {
 }
 
 let readings = {};
+let potentials = {};
 const cache = new Map();
 
 async function fetchData(name) {
@@ -63,9 +64,88 @@ export function alignRuby(word, reading) {
     return match(0, 0) || [[word, reading]];
 }
 
+/**
+ * Interpret IPADIC inflections without guessing a verb from the final kana
+ * alone. The exclusive end index keeps the next independent word separate.
+ */
+export function inflectionAt(tokens, start, potentialIndex = potentials) {
+    const root = tokens[start];
+    const next = tokens[start + 1];
+    const suru = root.pos_detail_1 === 'サ変接続' && next?.basic_form === 'する' && next.pos === '動詞';
+    const na = root.pos_detail_1 === '形容動詞語幹';
+    if (!suru && !na && root.pos !== '動詞' && root.pos !== '形容詞') return null;
+    const head = suru ? next : root;
+    if (!head.basic_form || head.basic_form === '*') return null;
+    const base = suru ? root.surface_form + 'する' : head.basic_form;
+    let end = start + (suru ? 2 : 1);
+    const potential = head.conjugated_type === '一段' && Object.hasOwn(potentialIndex, base)
+        ? potentialIndex[base] : '';
+    const labels = [];
+    const mark = label => { if (!labels.includes(label)) labels.push(label); };
+    if (head.conjugated_form?.startsWith('命令')) mark('命令');
+    if (na) {
+        if (next?.surface_form === 'じゃ' && tokens[end + 1]?.basic_form === 'ない') {
+            end += 2;
+            mark('否定');
+        } else if (next?.surface_form === 'で' && tokens[end + 1]?.surface_form === 'は' &&
+                   tokens[end + 2]?.basic_form === 'ない') {
+            end += 3;
+            mark('否定');
+        } else if (next?.basic_form === 'だ' && next.surface_form === 'だっ') {
+            end++;
+        } else if (next?.basic_form !== 'です') return null;
+    }
+    while (end < tokens.length) {
+        const t = tokens[end];
+        const after = tokens[end + 1];
+        const prev = tokens[end - 1];
+        const form = t.surface_form;
+        const lemma = t.basic_form;
+        if (t.pos_detail_1 === '接尾' && (lemma === 'させる' || lemma === 'せる' ||
+            (lemma === 'す' && after?.basic_form === 'れる'))) {
+            mark('使役');
+        } else if (t.pos_detail_1 === '接尾' && (lemma === 'れる' || lemma === 'られる')) {
+            if (labels.at(-1) === '使役') labels[labels.length - 1] = '使役被动';
+            else mark(lemma === 'られる' || head.basic_form === '来る' ? '被动／可能／敬语' : '被动／敬语');
+        } else if (t.pos === '助詞' && t.pos_detail_1 === '接続助詞' && (form === 'て' || form === 'で')) {
+            if (after?.pos_detail_1 === '非自立' && after.basic_form === 'いる') {
+                mark('进行／状态持续');
+                end++;
+            } else mark('て形');
+        } else if (t.pos === '助詞' && form === 'ば' && prev.conjugated_form === '仮定形') {
+            mark('条件');
+        } else if (t.pos === '助動詞') {
+            if (lemma === 'ます' || lemma === 'です') mark('礼貌');
+            else if (lemma === 'ん' && prev.surface_form === 'ませ') mark('否定');
+            else if (lemma === 'ぬ' || lemma === 'ない') {
+                mark('否定');
+                if (form === 'なきゃ') mark('条件');
+            } else if (lemma === 'たい') mark('愿望');
+            else if (t.conjugated_type === '特殊・タ') mark(t.conjugated_form === '仮定形' ? '条件' : '过去');
+            else if (lemma === 'う' && prev.conjugated_form === '未然ウ接続') mark('意向');
+            else break;
+        } else break;
+        end++;
+    }
+    if (!labels.length && !potential) return null;
+    return { base, end, potential, inflection: labels.join(' · '), fallback: suru ? root.surface_form : '' };
+}
+
 export function readerSpans(tokens, index = readings) {
     const spans = [];
     for (let start = 0; start < tokens.length;) {
+        const form = inflectionAt(tokens, start);
+        if (form) {
+            const group = tokens.slice(start, form.end);
+            const surface = group.map(t => t.surface_form).join('');
+            let reading = group.every(t => t.reading && t.reading !== '*')
+                ? hira(group.map(t => t.reading).join('')) : '';
+            // IPADIC sometimes parses 来られる as the literary きたる + れる.
+            if (form.base === '来る' && surface.startsWith('来られ')) reading = reading.replace(/^きたら/, 'こら');
+            spans.push({ start, surface, reading, matches: [], ...form });
+            start = form.end;
+            continue;
+        }
         const t = tokens[start];
         let surface = t.surface_form;
         let reading = t.reading && t.reading !== '*' ? hira(t.reading) : '';
@@ -121,7 +201,7 @@ function element(tag, text) {
 const nameLabel = /^(姓氏|地名|车站|组织|公司|产品|作品|名字|女性名|男性名|人名|专名|团体|船名|虚构人物)$/;
 
 // A dictionary miss (or unavailable shard) must not suppress tokenizer readings.
-export async function resolveSelection(word, reading, base, tokenize, find = lookup, index = readings) {
+export async function resolveSelection(word, reading, base, tokenize, find = lookup, index = readings, hint = {}) {
     async function search(surface, lemma) {
         try {
             return await candidates(surface, lemma, find);
@@ -130,17 +210,55 @@ export async function resolveSelection(word, reading, base, tokenize, find = loo
             return { key: surface, entries: {} };
         }
     }
-    const exact = await search(word, base);
-    if (Object.keys(exact.entries).length) return [{ surface: word, reading, ...exact }];
-    const spans = readerSpans(tokenize(word), index);
+    async function resolveForm(span) {
+        // A surface form can have an unrelated noun entry. Use the actual lemma.
+        // Don't recursively deinflect a known lemma into an unrelated word.
+        let result = { key: span.base, entries: {} };
+        try {
+            const entries = await find(span.base);
+            if (entries) result.entries = entries;
+            else if (span.fallback) result = await search(span.fallback);
+        } catch (error) {
+            console.warn('NihongoHelper: lemma lookup failed', error);
+        }
+        if (span.potential && !Object.keys(result.entries).length) {
+            result = await search(span.potential);
+            return { ...span, ...result, base: span.potential, potential: '',
+                inflection: ['可能', span.inflection].filter(Boolean).join(' · ') };
+        }
+        if (!Object.keys(result.entries).length) result = await search(span.surface);
+        return { ...span, ...result };
+    }
+    if ((hint.inflection || hint.potential) && base) {
+        return [await resolveForm({ surface: word, reading, base, inflection: hint.inflection, potential: hint.potential, fallback: hint.fallback })];
+    }
+    // Selection can start on a container instead of a tagged word.
+    // A dictionary entry for 食べられる, for example, should not hide its analysis.
+    let spans;
+    if (/[ぁ-ゖ]$/.test(word)) {
+        spans = readerSpans(tokenize(word), index);
+        if (spans.length === 1 && spans[0].surface === word && (spans[0].inflection || spans[0].potential)) {
+            return [await resolveForm(spans[0])];
+        }
+    }
+    const exact = await search(word);
+    if (exact.key === word && Object.keys(exact.entries).length && (!base || base === word)) {
+        return [{ surface: word, reading, ...exact }];
+    }
+    spans ??= readerSpans(tokenize(word), index);
     if (!spans.length || spans.map(part => part.surface).join('') !== word) {
         return [{ surface: word, reading, ...exact }];
     }
     const parts = [];
     for (const span of spans) {
+        if (span.inflection || span.potential) {
+            parts.push(await resolveForm(span));
+            continue;
+        }
         const { surface, base: lemma } = span;
-        const result = surface === word && (!lemma || lemma === base) ? exact :
-            /[ぁ-ヿ\p{Script=Han}]/u.test(surface) ? await search(surface, lemma) : { key: surface, entries: {} };
+        const target = spans.length === 1 && base ? base : lemma;
+        const result = surface === word && (!target || target === word) ? exact :
+            /[ぁ-ヿ\p{Script=Han}]/u.test(surface) ? await search(surface, target) : { key: surface, entries: {} };
         parts.push({ surface, reading: spans.length === 1 && reading ? reading : span.reading, ...result });
     }
     return parts;
@@ -167,19 +285,32 @@ function render(tip, parts) {
     tip.replaceChildren(title);
     const names = element('details', '');
     let hasReading = false;
-    for (const { surface, reading, key, entries } of parts) {
+    for (const { surface, reading, key, entries, base, inflection, potential } of parts) {
         const rows = Object.entries(entries);
         rows.sort(([a], [b]) => Number(hira(b) === reading) - Number(hira(a) === reading));
         const first = rows[0]?.[0];
         const sound = reading || (key === surface ? first : '');
         appendRuby(title, surface, sound);
         hasReading ||= Boolean(sound || first);
+        if (inflection) {
+            const info = element('small', '');
+            info.className = 'nihongo-inflection';
+            info.append(parts.length > 1 ? surface + ' → ' : '原形　');
+            appendRuby(info, base, key === base ? first : key + 'する' === base && first ? first + 'する' : '');
+            info.append(' · ' + inflection);
+            tip.append(info);
+        }
+        if (potential) {
+            const alt = element('small', '可能形候选：');
+            appendRuby(alt, potential, readings[potential]);
+            tip.append(alt);
+        }
         const hasWord = rows.some(([, label]) => !nameLabel.test(label.split('；')[0]));
         for (const [kana, gloss] of rows) {
             const line = element('div', '');
             const meanings = gloss.split('；').filter(value => !nameLabel.test(value));
             const primary = key === surface && hira(kana) === hira(sound || '');
-            if (!primary || parts.length > 1) {
+            if (inflection ? kana !== first : !primary || parts.length > 1) {
                 const label = element('b', '');
                 if (primary) label.append(key);
                 else appendRuby(label, key, kana);
@@ -214,7 +345,7 @@ export async function initReader(tokenize) {
         pinned = false;
         tip.hidden = true;
     }
-    function show(word, rect, reading = '', base = '', pin = false) {
+    function show(word, rect, reading = '', base = '', pin = false, hint = {}) {
         close();
         pinned = pin;
         const id = version;
@@ -226,7 +357,7 @@ export async function initReader(tokenize) {
         timer = setTimeout(async () => {
             let result;
             try {
-                result = await resolveSelection(word, reading, base, tokenize);
+                result = await resolveSelection(word, reading, base, tokenize, lookup, readings, hint);
             } catch (error) {
                 console.warn(error);
                 result = [{ surface: word, reading, key: word, entries: {} }];
@@ -244,7 +375,7 @@ export async function initReader(tokenize) {
         if (tip.contains(e.target)) return clearTimeout(timer);
         const el = e.target.closest(wordSelector);
         if (!el || !allowsHover(el.dataset.pos) || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
-        show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base);
+        show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, false, el.dataset);
     });
     document.addEventListener('pointerout', e => {
         if (pinned) return;
@@ -262,7 +393,7 @@ export async function initReader(tokenize) {
         const sel = window.getSelection();
         if (!sel?.rangeCount || sel.isCollapsed) {
             const el = e.target.closest(wordSelector);
-            if (el && e.pointerType === 'touch') show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, true);
+            if (el && e.pointerType === 'touch') show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, true, el.dataset);
             return;
         }
         if (isUserContent(sel.anchorNode) || isUserContent(sel.focusNode)) return;
@@ -275,13 +406,16 @@ export async function initReader(tokenize) {
         if (!word || word.length > 64 || !/[ぁ-ヿ\p{Script=Han}]/u.test(word)) return;
         const el = sel.anchorNode.parentElement.closest(wordSelector);
         const data = el?.dataset.word === word ? el.dataset : {};
-        show(word, range.getBoundingClientRect(), data.reading, data.base, true);
+        show(word, range.getBoundingClientRect(), data.reading, data.base, true, data);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('scroll', e => { if (!tip.contains(e.target)) close(); }, true);
     window.addEventListener('resize', close);
     try {
-        readings = await fetchData('readings');
+        [readings, potentials] = await Promise.all([
+            fetchData('readings'),
+            fetchData('potential').catch(() => ({})),
+        ]);
     } catch (error) {
         console.warn('NihongoHelper: using tokenizer readings only', error);
     }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -72,4 +72,63 @@ test('exclude user messages, editor fields and text selections inside them', () 
     }
     assert.equal(isUserContent(element('.mes[is_user="false"]')), false);
     assert.equal(isUserContent(null), false);
+});
+
+// Kuromoji/IPADIC splits auxiliaries into individual tokens.
+const token = (surface_form, basic_form, pos, pos_detail_1, conjugated_type) =>
+    ({ surface_form, basic_form, pos, pos_detail_1, conjugated_type });
+const past = token('た', 'た', '助動詞', '*', '特殊・タ');
+
+test('causative passive works on hover and on a fresh selection, stopping at a particle', async () => {
+    const tokens = [
+        token('食べ', '食べる', '動詞', '自立', '一段'),
+        token('させ', 'させる', '動詞', '接尾'),
+        token('られ', 'られる', '動詞', '接尾'), past,
+    ];
+    const spans = readerSpans([...tokens, token('の', 'の', '助詞', '終助詞')]);
+    assert.deepEqual(spans.map(s => s.surface), ['食べさせられた', 'の']);
+    const [part] = await resolveSelection(spans[0].surface, '', '', () => tokens, find);
+    assert.equal(part.key, '食べる');
+    assert.equal(part.inflection, '使役被动 · 过去');
+    assert.equal(part.inflection, spans[0].inflection);
+    assert.ok(part.entries['たべる']);
+});
+
+test('polite negative past and adjective negative past', () => {
+    const negative = token('なかっ', 'ない', '助動詞');
+    const polite = inflectionAt([
+        token('行き', '行く', '動詞'), token('ませ', 'ます', '助動詞'),
+        token('ん', 'ん', '助動詞'), token('でし', 'です', '助動詞'), past,
+    ], 0);
+    assert.equal(polite.inflection, '礼貌 · 否定 · 过去');
+    assert.equal(polite.end, 5);
+    const adj = inflectionAt([token('高く', '高い', '形容詞'), negative, past], 0);
+    assert.equal(adj.base, '高い');
+    assert.equal(adj.inflection, '否定 · 过去');
+});
+
+test('potential candidate needs a godan entry and does not replace a lexical reading', () => {
+    const index = data('potential');
+    const form = word => inflectionAt([token(word, word, '動詞', '自立', '一段')], 0, index);
+    assert.equal(form('読める').potential, '読む');
+    assert.equal(form('読める').base, '読める');
+    assert.equal(form('食べる'), null);
+});
+
+test('an exact dictionary hit can still be an ambiguous inflection', async () => {
+    const [form] = await resolveSelection('食べられる', '', '', () => [
+        token('食べ', '食べる', '動詞'), token('られる', 'られる', '動詞', '接尾'),
+    ], find);
+    assert.equal(form.base, '食べる');
+    assert.equal(form.inflection, '被动／可能／敬语');
+});
+
+test('suru noun keeps its full lemma even when only the noun has a gloss', async () => {
+    const [part] = await resolveSelection('勉強しました', '', '', () => [
+        token('勉強', '勉強', '名詞', 'サ変接続'), token('し', 'する', '動詞'),
+        token('まし', 'ます', '助動詞'), past,
+    ], k => k === '勉強' ? find(k) : null);
+    assert.equal(part.base, '勉強する');
+    assert.equal(part.inflection, '礼貌 · 过去');
+    assert.equal(part.key, '勉強');
 });

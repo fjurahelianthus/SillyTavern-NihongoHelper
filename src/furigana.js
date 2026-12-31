@@ -202,7 +202,10 @@ function addFuriganaToText(text) {
 
         // Build data attributes
         const attrs = [`data-word="${escapeAttr(surface)}"`];
-        if (span.base && span.base !== surface) attrs.push(`data-base="${escapeAttr(span.base)}"`);
+        if (span.potential) attrs.push(`data-potential="${escapeAttr(span.potential)}"`);
+        if (span.inflection) attrs.push(`data-inflection="${escapeAttr(span.inflection)}"`);
+        if (span.fallback) attrs.push(`data-fallback="${escapeAttr(span.fallback)}"`);
+        if (span.base && (span.base !== surface || span.potential)) attrs.push(`data-base="${escapeAttr(span.base)}"`);
         if (reading) attrs.push(`data-reading="${escapeAttr(reading)}"`);
 
         // Get POS from first token in span

@@ -56,6 +56,9 @@ overrides = {
     ('人気', 'ひとげ'): '人的气息、人迹', ('人気', 'じんき'): '民情、风气',
     ('上手', 'うわて'): '上风、技高一筹', ('上手', 'かみて'): '上方、舞台左侧（观众右侧）',
 }
+# Only derive potential forms from JMdict entries marked as godan verbs.
+potential = {}
+godan = dict(zip('うくぐすつぬぶむる', 'えけげせてねべめれ'))
 for w in entries('words.zip'):
     for kana in w['kana']:
         r = kana['text']
@@ -68,6 +71,8 @@ for w in entries('words.zip'):
             senses = [x for x in w['sense'] if ('*' in x['appliesToKana'] or r in x['appliesToKana']) and ('*' in x['appliesToKanji'] or s in x['appliesToKanji'])]
             if not senses:
                 continue
+            if k and s[-1] in godan and any(tag.startswith('v5') for sense in senses for tag in sense['partOfSpeech']):
+                potential[s[:-1] + godan[s[-1]] + 'る'] = s
             label = zh.get(int(w['id'])) if senses[0] is w['sense'][0] else None
             if label and len(senses) != len(w['sense']):
                 label = label.split('、')[0]
@@ -95,6 +100,7 @@ for bucket in shards:
             if label in ('姓氏', '地名'):
                 index[word] = '@' + reading
 save('readings', index)
+save('potential', potential)
 for i, shard in enumerate(shards):
     save(str(i), shard)
 print(len(index), sum(map(len, shards)))

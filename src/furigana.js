@@ -1,3 +1,4 @@
+import { alignRuby, readerSpans } from './reader.js';
 import { EXTENSION_NAME } from '../index.js';
 import { nihongoSettings } from './settings.js';
 import { getKnownKanji, getLearningKanji } from './kanji-state.js';
@@ -96,7 +97,7 @@ function wrapKanji(kanjiStr, known, learning) {
     let out = '';
     for (const ch of kanjiStr) {
         if (!isKanji(ch)) {
-            out += ch;
+            out += escapeAttr(ch);
             continue;
         }
         const entry = getKanjiEntry(ch);
@@ -133,68 +134,13 @@ function buildRuby(surface, reading, known, learning) {
     // Simple case: entire surface is kanji
     const allKanji = [...surface].every(isKanji);
     if (allKanji) {
-        return `<ruby>${wrapKanji(surface, known, learning)}<rt>${reading}</rt></ruby>`;
+        return `<ruby>${wrapKanji(surface, known, learning)}<rt>${escapeAttr(reading)}</rt></ruby>`;
     }
 
-    // Mixed kanji/kana: try to split and align readings
-    // Find leading kana, kanji block, trailing kana
-    const parts = [];
-    let i = 0;
-    while (i < surface.length) {
-        const start = i;
-        if (isKanji(surface[i])) {
-            while (i < surface.length && isKanji(surface[i])) i++;
-            parts.push({ type: 'kanji', text: surface.slice(start, i) });
-        } else {
-            while (i < surface.length && !isKanji(surface[i])) i++;
-            parts.push({ type: 'kana', text: surface.slice(start, i) });
-        }
-    }
-
-    // Strip matching kana from reading to isolate the kanji reading.
-    // Clean non-kana chars (zero-width spaces, punctuation from markdown) so they don't
-    // break the startsWith / endsWith alignment.
-    let remainingReading = reading;
-
-    // Strip from front
-    for (const part of parts) {
-        if (part.type === 'kana') {
-            const kanaClean = katakanaToHiragana(part.text).replace(/[^\u3040-\u309F]/g, '');
-            if (kanaClean.length > 0 && remainingReading.startsWith(kanaClean)) {
-                remainingReading = remainingReading.slice(kanaClean.length);
-            }
-        } else {
-            break;
-        }
-    }
-
-    // Strip from back
-    for (let j = parts.length - 1; j >= 0; j--) {
-        if (parts[j].type === 'kana') {
-            const kanaClean = katakanaToHiragana(parts[j].text).replace(/[^\u3040-\u309F]/g, '');
-            if (kanaClean.length > 0 && remainingReading.endsWith(kanaClean)) {
-                remainingReading = remainingReading.slice(0, -kanaClean.length);
-            }
-        } else {
-            break;
-        }
-    }
-
-    // Build HTML
-    let readingUsed = false;
-    let html = '';
-    for (const part of parts) {
-        if (part.type === 'kanji' && !readingUsed) {
-            html += `<ruby>${wrapKanji(part.text, known, learning)}<rt>${remainingReading}</rt></ruby>`;
-            readingUsed = true;
-        } else if (part.type === 'kanji') {
-            html += wrapKanji(part.text, known, learning);
-        } else {
-            html += part.text;
-        }
-    }
-
-    return html;
+    return alignRuby(surface, reading).map(([part, kana]) => {
+        const text = wrapKanji(part, known, learning);
+        return kana ? `<ruby>${text}<rt>${escapeAttr(kana)}</rt></ruby>` : text;
+    }).join('');
 }
 
 /**
@@ -209,7 +155,7 @@ function addFuriganaToText(text) {
     }
 
     const tokens = tokenizer.tokenize(text);
-    const spans = analyzeTokens(tokens);
+    const spans = nihongoSettings.readerOnly ? readerSpans(tokens) : analyzeTokens(tokens);
     const known = getKnownKanji();
     const learning = getLearningKanji();
     let result = '';
@@ -221,7 +167,7 @@ function addFuriganaToText(text) {
 
         if (!isJp) {
             // Non-Japanese text (punctuation, latin, etc.)
-            result += surface;
+            result += escapeAttr(surface);
             continue;
         }
 
@@ -234,7 +180,7 @@ function addFuriganaToText(text) {
         if (hasKanjiChar) {
             // Check if furigana should be hidden (all kanji known)
             const kanjiChars = [...surface].filter(isKanji);
-            const allKnown = nihongoSettings.hideKnownFurigana && known.size > 0 && kanjiChars.length > 0 && kanjiChars.every(ch => known.has(ch));
+            const allKnown = known.size > 0 && nihongoSettings.hideKnownFurigana && kanjiChars.length > 0 && kanjiChars.every(ch => known.has(ch));
 
             if (allKnown || !reading) {
                 inner = wrapKanji(surface, known, learning);
@@ -242,11 +188,12 @@ function addFuriganaToText(text) {
                 inner = buildRuby(surface, reading, known, learning);
             }
         } else {
-            inner = surface;
+            inner = escapeAttr(surface);
         }
 
         // Build data attributes
         const attrs = [`data-word="${escapeAttr(surface)}"`];
+        if (span.base && span.base !== surface) attrs.push(`data-base="${escapeAttr(span.base)}"`);
         if (reading) attrs.push(`data-reading="${escapeAttr(reading)}"`);
 
         // Get POS from first token in span
@@ -364,7 +311,7 @@ function processMessageElement(element, force = false) {
     }
 
     // Auto-track seen words on first-time processing only
-    if (isFirstPass) {
+    if (isFirstPass && !nihongoSettings.readerOnly) {
         trackSeenWords(element);
     }
 }

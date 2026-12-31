@@ -19,6 +19,7 @@ import { DEFAULT_GLOBAL_FEEDBACK_INSTRUCTIONS } from './feedback-schema.js';
 /** @readonly Default settings values */
 const defaultSettings = {
     enabled: true,
+    readerOnly: true,
     hoverOnly: false,
     highlightKnown: true,
     fontSize: 1.0,
@@ -69,6 +70,9 @@ function ensureSettings() {
  * Exported settings object with getters for easy access.
  */
 export const nihongoSettings = {
+    get readerOnly() {
+        return activeReaderMode;
+    },
     get enabled() {
         return Boolean(ensureSettings().enabled);
     },
@@ -702,8 +706,9 @@ async function handleDeleteActivePreset() {
 /**
  * Initializes extension settings with defaults.
  */
+let activeReaderMode = true;
 export function initSettings() {
-    ensureSettings();
+    activeReaderMode = ensureSettings().readerOnly;
 }
 
 /**
@@ -737,6 +742,16 @@ export async function injectSettingsUI() {
     const html = await renderExtensionTemplateAsync(`third-party/${EXTENSION_NAME}`, 'templates/settings');
     const template = document.createElement('template');
     template.innerHTML = html;
+    const mode = template.content.querySelector('#nihongo_reader_only');
+    mode.checked = activeReaderMode;
+    mode.addEventListener('change', () => {
+        ensureSettings().readerOnly = mode.checked;
+        saveSettingsDebounced();
+    });
+    if (activeReaderMode) {
+        template.content.querySelector('#nihongo_advanced').remove();
+        template.content.querySelector('[for="nihongo_helper_highlight_known"]').remove();
+    }
     parent.appendChild(template.content);
 
     applySettingsToUI();

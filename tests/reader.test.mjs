@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { alignRuby, candidates, readerSpans, shardKey } from '../src/reader.js';
+
+const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
+const find = word => data(shardKey(word))[word];
+
+test('aligns multiple kanji runs and falls back safely', () => {
+    assert.deepEqual(alignRuby('取り戻す', 'とりもどす'), [['取','と'], ['り',''], ['戻','もど'], ['す','']]);
+    assert.deepEqual(alignRuby('お祝い', 'おいわい'), [['お',''], ['祝','いわ'], ['い','']]);
+    assert.deepEqual(alignRuby('明日', 'あす'), [['明日','あす']]);
+    assert.deepEqual(alignRuby('大人しい', 'おとな'), [['大人しい','おとな']]);
+});
+
+test('ambiguous spellings and proper names resolve offline', async () => {
+    assert.deepEqual(Object.keys(find('人気')).sort(), ['にんき','ひとけ','ひとげ','じんき'].sort());
+    assert.match(find('生物')['なまもの'], /生鮮/);
+    assert.equal(find('小鳥遊')['たかなし'], '姓氏');
+    assert.equal((await candidates('取り戻し', '取り戻す', word => word === '取り戻す' && find(word))).key, '取り戻す');
+    assert.deepEqual((await candidates('未登録の言葉', '', () => null)).entries, {});
+});
+
+test('proper names fill gaps without overriding contextual readings', () => {
+    const tokens = [['小鳥','コトリ'],['遊'],['さん','サン'],['人気','ヒトケ'],['架空語彙外']]
+        .map(([surface_form,reading]) => ({surface_form,reading}));
+    const result = readerSpans(tokens, data('readings'));
+    assert.deepEqual(result.map(t => t.reading), ['たかなし','さん','ひとけ','']);
+    assert.equal(result.map(t => t.surface).join(''), '小鳥遊さん人気架空語彙外');
+});

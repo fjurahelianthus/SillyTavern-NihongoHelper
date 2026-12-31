@@ -2772,3 +2772,30 @@
 }
 .nihongo-fb-staging-preview p { margin: 0 0 0.4em; }
 .nihongo-fb-staging-preview p:last-child { margin-bottom: 0; }
+
+/* Compact reading popup, independent of the study panel. */
+#nihongo-reader-tip {
+    position: fixed;
+    z-index: 100000;
+    max-width: min(26rem, calc(100vw - 16px));
+    max-height: min(45vh, 22rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: .65rem .9rem;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: .7rem;
+    background: var(--SmartThemeBlurTintColor, #222);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 5px 20px #0004;
+    color: var(--SmartThemeBodyColor, #eee);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+#nihongo-reader-tip strong { font-size: 1.12em; }
+#nihongo-reader-tip div { display: flex; gap: .9em; padding: .15em 0; }
+#nihongo-reader-tip b { min-width: min(6em, 28vw); font-weight: 500; }
+#nihongo-reader-tip span { flex: 1; opacity: .86; }
+#nihongo-reader-tip summary, #nihongo-reader-tip small { display: block; opacity: .72; font-size: .86em; }
+#nihongo-reader-tip summary { display: list-item; cursor: pointer; }
+#nihongo-reader-tip[hidden] { display: none; }

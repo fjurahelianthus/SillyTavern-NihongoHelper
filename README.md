@@ -1,5 +1,20 @@
 # NihongoHelper
 
+## Furigana reader branch
+
+This branch starts in reading mode. Keep the extension directory named
+`SillyTavern-NihongoHelper`. Hover over a word, tap it, or select text in a chat
+to see readings and brief Traditional Chinese glosses. Press Escape or click
+outside to dismiss. Extra name readings are collapsed when ordinary senses exist.
+Kuromoji chooses the inline reading, so an ambiguous word can still be wrong.
+The reader never sends selected text to a translation service.
+
+To restore the upstream study tools, clear **只顯示振假名與查詞** in the extension
+settings and reload the page. The rest of this README describes the upstream mode.
+The [reader data notes](data/reader/README.md) cover sources and rebuilding.
+Run `node --experimental-default-type=module --test tests/reader.test.mjs` with Node 21+.
+
+
 [![Status: pre-release](https://img.shields.io/badge/status-pre--release-f59e0b)](#project-status)
 [![SillyTavern: third-party extension](https://img.shields.io/badge/SillyTavern-third--party%20extension-6b7280)](#compatibility)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-3b82f6)](LICENSE)

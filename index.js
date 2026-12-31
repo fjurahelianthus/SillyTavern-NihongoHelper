@@ -1,4 +1,5 @@
-import { initSettings, injectSettingsUI } from './src/settings.js';
+import { initSettings, injectSettingsUI, nihongoSettings } from './src/settings.js';
+import { initReader } from './src/reader.js';
 import { initFurigana } from './src/furigana.js';
 import { initKanjiManager } from './src/kanji-manager.js';
 import { loadKanjiState } from './src/kanji-state.js';
@@ -40,6 +41,13 @@ export async function init() {
 
     // Initialize settings
     initSettings();
+    if (nihongoSettings.readerOnly) {
+        await injectSettingsUI();
+        await initReader();
+        await initFurigana();
+        initialized = true;
+        return;
+    }
 
     // Load unified kanji state (known/learning) and migrate legacy data
     // BEFORE any consumer (furigana, macros, tooltip) reads it.

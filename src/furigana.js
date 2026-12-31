@@ -391,8 +391,8 @@ async function loadTokenizer() {
     } catch (err) {
         console.error(`[${EXTENSION_NAME}] Failed to load kuromoji tokenizer:`, err);
         toastr.error(
-            'NihongoHelper: Failed to load the Japanese tokenizer (kuromoji). Check the console for details.',
-            'Kuromoji Load Failed',
+            '无法加载日语分词器 Kuromoji。请检查扩展文件是否完整，详细信息见控制台。',
+            '日语助手加载失败',
         );
         tokenizer = null;
     } finally {

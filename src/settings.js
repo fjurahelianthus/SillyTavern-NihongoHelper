@@ -249,7 +249,7 @@ function applySettingsToUI() {
     }
     const fontSizeValue = document.getElementById('nihongo_helper_font_size_value');
     if (fontSizeValue) {
-        fontSizeValue.textContent = `${settings.fontSize}x`;
+        fontSizeValue.textContent = `${settings.fontSize}×`;
     }
 
     const furiganaScaleInput = document.getElementById('nihongo_helper_furigana_scale');
@@ -258,7 +258,7 @@ function applySettingsToUI() {
     }
     const furiganaScaleValue = document.getElementById('nihongo_helper_furigana_scale_value');
     if (furiganaScaleValue) {
-        furiganaScaleValue.textContent = `${settings.furiganaScale}x`;
+        furiganaScaleValue.textContent = `${settings.furiganaScale}×`;
     }
 
     const spoilerSelect = document.getElementById('nihongo_helper_meaning_spoiler');
@@ -377,7 +377,7 @@ function registerSettingsEventListeners() {
             settings.fontSize = parseFloat(e.target.value);
             saveSettingsDebounced();
             const display = document.getElementById('nihongo_helper_font_size_value');
-            if (display) display.textContent = `${settings.fontSize}x`;
+            if (display) display.textContent = `${settings.fontSize}×`;
             applyCSSVariables();
         }
     });
@@ -387,7 +387,7 @@ function registerSettingsEventListeners() {
             settings.furiganaScale = parseFloat(e.target.value);
             saveSettingsDebounced();
             const display = document.getElementById('nihongo_helper_furigana_scale_value');
-            if (display) display.textContent = `${settings.furiganaScale}x`;
+            if (display) display.textContent = `${settings.furiganaScale}×`;
             applyCSSVariables();
         }
     });
@@ -549,7 +549,7 @@ function registerSettingsEventListeners() {
         if (fbInstructions instanceof HTMLTextAreaElement) {
             fbInstructions.value = DEFAULT_GLOBAL_FEEDBACK_INSTRUCTIONS;
         }
-        if (typeof toastr !== 'undefined') toastr.info('Feedback instructions reset to default.');
+        if (typeof toastr !== 'undefined') toastr.info('已恢复默认反馈指令。');
     });
 }
 
@@ -646,12 +646,12 @@ async function handleImportPresetFile(file) {
         }
         refreshAllPresetSelectors();
         if (typeof toastr !== 'undefined') {
-            toastr.success(`Imported preset: ${entry.name}`);
+            toastr.success(`已导入预设：${entry.name}`);
         }
     } catch (err) {
         console.error(`[${EXTENSION_NAME}] Preset import failed:`, err);
         if (typeof toastr !== 'undefined') {
-            toastr.error(err?.message || 'Could not import preset.', 'Preset import failed');
+            toastr.error(err?.message || '无法导入预设。', '预设导入失败');
         }
     }
 }
@@ -662,7 +662,7 @@ async function handleImportPresetFile(file) {
 function handleExportActivePreset() {
     const json = exportActivePreset();
     if (!json) {
-        if (typeof toastr !== 'undefined') toastr.warning('No active preset to export.');
+        if (typeof toastr !== 'undefined') toastr.warning('没有可导出的预设。');
         return;
     }
     const presetId = getEffectivePresetId() || 'preset';
@@ -688,8 +688,8 @@ async function handleDeleteActivePreset() {
 
     const presetName = getPresetList().find(p => p.id === presetId)?.name || presetId;
     const confirmed = await Popup.show.confirm(
-        'Delete preset?',
-        `Remove the imported preset "${presetName}"? This cannot be undone.`,
+        '删除预设？',
+        `确定删除已导入的预设“${presetName}”吗？此操作无法撤销。`,
     );
     if (!confirmed) return;
 
@@ -700,7 +700,7 @@ async function handleDeleteActivePreset() {
         await loadPreset('default');
     }
     refreshAllPresetSelectors();
-    if (typeof toastr !== 'undefined') toastr.success('Preset deleted.');
+    if (typeof toastr !== 'undefined') toastr.success('已删除预设。');
 }
 
 /**
@@ -748,6 +748,7 @@ export async function injectSettingsUI() {
         ensureSettings().readerOnly = mode.checked;
         saveSettingsDebounced();
     });
+    if (!activeReaderMode) template.content.querySelector('#nihongo_reader_hint').remove();
     if (activeReaderMode) {
         template.content.querySelector('#nihongo_advanced').remove();
         template.content.querySelector('[for="nihongo_helper_highlight_known"]').remove();

@@ -1,19 +1,20 @@
 # NihongoHelper
 
-## Furigana reader branch
+## 日语助手 · 振假名阅读模式
 
-This branch starts in reading mode. Keep the extension directory named
-`SillyTavern-NihongoHelper`. Hover over a word, tap it, or select text in a chat
-to see readings and brief Traditional Chinese glosses. Press Escape or click
-outside to dismiss. Extra name readings are collapsed when ordinary senses exist.
-Kuromoji chooses the inline reading, so an ambiguous word can still be wrong.
-The reader never sends selected text to a translation service.
+本分支默认在日文汉字上方显示振假名。将鼠标移到词语上、轻触词语或选中一段日文，
+即可查看候选读音和简体中文释义。按 Esc 或点击空白处即可关闭弹窗。
 
-To restore the upstream study tools, clear **只顯示振假名與查詞** in the extension
-settings and reload the page. The rest of this README describes the upstream mode.
-The [reader data notes](data/reader/README.md) cover sources and rebuilding.
-Run `node --experimental-default-type=module --test tests/reader.test.mjs` with Node 21+.
+- 分词器会自动选择一个读音。遇到多音词时，可以在弹窗中查看其他读法。
+- 普通词语和专名写法相同时，展开“专名读音”即可查看人名、地名等读法。
+- 查词在本地完成。部分词条只有英文释义，中文释义由模型翻译，可能有误。
+- 在扩展设置中可以调整日文字号、振假名大小，或选择仅在鼠标悬停时显示振假名。
 
+请保留扩展目录名 `SillyTavern-NihongoHelper`。如需启用原版学习功能，
+取消勾选“只显示振假名和查词功能”并刷新页面。下方英文说明介绍原版功能。
+
+[词库来源与构建方法](data/reader/README.md) · 使用 Node 21 或以上版本执行测试
+`node --experimental-default-type=module --test tests/reader.test.mjs`。
 
 [![Status: pre-release](https://img.shields.io/badge/status-pre--release-f59e0b)](#project-status)
 [![SillyTavern: third-party extension](https://img.shields.io/badge/SillyTavern-third--party%20extension-6b7280)](#compatibility)

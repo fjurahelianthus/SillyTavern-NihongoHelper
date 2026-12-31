@@ -1,12 +1,10 @@
-"""Build reader shards with Python 3 and opencc 1.4.2. See data/reader/README.md."""
+"""Build reader shards with Python 3. See data/reader/README.md."""
 import json
 from pathlib import Path
 from zipfile import ZipFile
-from opencc import OpenCC
 
 out = Path(__file__).resolve().parents[1] / 'data' / 'reader'
 out.mkdir(exist_ok=True)
-cc = OpenCC('s2t')
 zh = {}
 shards = [{} for _ in range(128)]
 index = {}
@@ -34,7 +32,7 @@ with ZipFile('zh.zip') as z:
             if row[6] not in zh:
                 items = list(dict.fromkeys(gloss(row[5])))[:2]
                 if items:
-                    zh[row[6]] = cc.convert('、'.join(items))[:65]
+                    zh[row[6]] = '、'.join(items)[:65]
 print('Chinese glosses', len(zh), flush=True)
 
 def entries(file):
@@ -52,9 +50,9 @@ def add(word, reading, label):
 
 # Short labels for ambiguous readings where a literal gloss is misleading.
 overrides = {
-    ('人気', 'にんき'): '人氣、受歡迎程度', ('人気', 'ひとけ'): '人的氣息、人跡',
-    ('人気', 'ひとげ'): '人的氣息、人跡', ('人気', 'じんき'): '民情、風氣',
-    ('上手', 'うわて'): '上風、技高一籌', ('上手', 'かみて'): '上方、舞臺左側（觀眾右側）',
+    ('人気', 'にんき'): '人气、受欢迎程度', ('人気', 'ひとけ'): '人的气息、人迹',
+    ('人気', 'ひとげ'): '人的气息、人迹', ('人気', 'じんき'): '民情、风气',
+    ('上手', 'うわて'): '上风、技高一筹', ('上手', 'かみて'): '上方、舞台左侧（观众右侧）',
 }
 for w in entries('words.zip'):
     for kana in w['kana']:
@@ -76,9 +74,9 @@ for w in entries('words.zip'):
             if k:
                 add(r, r, label)
 
-types = {'surname':'姓氏','place':'地名','station':'車站','org':'組織','company':'公司','product':'產品','work':'作品','given':'名字','fem':'女性名','masc':'男性名','person':'人名','unclass':'專名','group':'團體','ship':'船名','fict':'虛構人物'}
+types = {'surname':'姓氏','place':'地名','station':'车站','org':'组织','company':'公司','product':'产品','work':'作品','given':'名字','fem':'女性名','masc':'男性名','person':'人名','unclass':'专名','group':'团体','ship':'船名','fict':'虚构人物'}
 for w in entries('names.zip'):
-    label = types.get(next(iter(w['translation'][0]['type']), ''), '專名')
+    label = types.get(next(iter(w['translation'][0]['type']), ''), '专名')
     for kana in w['kana']:
         for k in w['kanji'] or [None]:
             s = k['text'] if k else kana['text']

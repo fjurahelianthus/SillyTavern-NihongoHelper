@@ -1,39 +1,40 @@
 <div id="extension_settings_nihongo_helper" class="extension_container">
     <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
-            <b>Nihongo Helper</b>
+            <b>日语助手 · Nihongo Helper</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
             <div class="flex-container flexFlowColumn">
                 <label class="checkbox_label">
                     <input type="checkbox" id="nihongo_reader_only" />
-                    <span>只顯示振假名與查詞（切換後請重新載入頁面）</span>
+                    <span>只显示振假名和查词功能（切换后请刷新页面）</span>
                 </label>
+                <small class="notes" id="nihongo_reader_hint">悬停、轻触或选中日文即可查词。按 Esc 或点击空白处关闭。</small>
                 <label class="checkbox_label" for="nihongo_helper_enabled">
                     <input type="checkbox" id="nihongo_helper_enabled" />
-                    <span>Enable furigana above kanji</span>
+                    <span>在汉字上方显示振假名</span>
                 </label>
-                <label class="checkbox_label" for="nihongo_helper_hover_only" title="When enabled, furigana is only visible when hovering over a paragraph. Space is always reserved to prevent layout shifts.">
+                <label class="checkbox_label" for="nihongo_helper_hover_only" title="鼠标悬停在段落上时才显示振假名。隐藏时仍会保留空间，避免文字跳动。">
                     <input type="checkbox" id="nihongo_helper_hover_only" />
                     <div class="flex-container flexFlowColumn alignItemsFlexStart">
-                        <span>Show furigana only on hover</span>
-                        <small class="notes">Space is reserved even when hidden, preventing layout shifts</small>
+                        <span>仅在鼠标悬停时显示振假名</span>
+                        <small class="notes">隐藏时保留注音空间，避免文字跳动。</small>
                     </div>
                 </label>
-                <label class="checkbox_label" for="nihongo_helper_highlight_known" title="Subtly highlight kanji that are marked as known in the Kanji Manager.">
+                <label class="checkbox_label" for="nihongo_helper_highlight_known" title="淡色标出已在汉字管理器中标为掌握的汉字。">
                     <input type="checkbox" id="nihongo_helper_highlight_known" />
-                    <span>Highlight known kanji</span>
+                    <span>突出显示已掌握的汉字</span>
                 </label>
                 <div class="flex-container flexFlowColumn" style="margin-top: 8px;">
                     <label for="nihongo_helper_font_size">
-                        <span>Japanese text size: <span id="nihongo_helper_font_size_value">1x</span></span>
+                        <span>日文字号 <span id="nihongo_helper_font_size_value">1×</span></span>
                     </label>
                     <input type="range" id="nihongo_helper_font_size" min="0.5" max="2.0" step="0.05" value="1.0" />
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_furigana_scale">
-                        <span>Furigana size: <span id="nihongo_helper_furigana_scale_value">0.75x</span></span>
+                        <span>振假名大小 <span id="nihongo_helper_furigana_scale_value">0.75×</span></span>
                     </label>
                     <input type="range" id="nihongo_helper_furigana_scale" min="0.3" max="1.5" step="0.05" value="0.75" />
                 </div>
@@ -41,173 +42,173 @@
             <div id="nihongo_advanced" class="flex-container flexFlowColumn">
                 <div class="flex-container flexFlowColumn" style="margin-top: 8px;">
                     <label for="nihongo_helper_meaning_spoiler">
-                        <span>Meaning spoiler</span>
+                        <span>释义显示方式</span>
                     </label>
                     <select id="nihongo_helper_meaning_spoiler" class="text_pole">
-                        <option value="off">Show immediately</option>
-                        <option value="hover">Reveal on hover</option>
-                        <option value="delay2">Reveal after 2s</option>
-                        <option value="delay5">Reveal after 5s</option>
+                        <option value="off">立即显示</option>
+                        <option value="hover">悬停时显示</option>
+                        <option value="delay2">2 秒后显示</option>
+                        <option value="delay5">5 秒后显示</option>
                     </select>
-                    <small class="notes">Hide word meanings behind a spoiler blur to test your knowledge first</small>
+                    <small class="notes">先模糊处理释义，方便自行回忆词义。</small>
                 </div>
                 <hr style="margin: 8px 0;" />
-                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">Inspect Mode</span>
-                <label class="checkbox_label" for="nihongo_helper_selection_lookup" title="Show word tooltip when selecting Japanese text, even without inspect mode active.">
+                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">查词模式</span>
+                <label class="checkbox_label" for="nihongo_helper_selection_lookup" title="即使未开启查词模式，选中日文也能查看释义。">
                     <input type="checkbox" id="nihongo_helper_selection_lookup" />
                     <div class="flex-container flexFlowColumn alignItemsFlexStart">
-                        <span>Selection lookup</span>
-                        <small class="notes">Select any Japanese text to see its tooltip — works without inspect mode</small>
+                        <span>选中查词</span>
+                        <small class="notes">选中日文即可查词，无需开启查词模式。</small>
                     </div>
                 </label>
-                <label class="checkbox_label" for="nihongo_helper_hide_known_furigana" title="Skip furigana for words where all kanji are already marked as known.">
+                <label class="checkbox_label" for="nihongo_helper_hide_known_furigana" title="如果一个词中的汉字都已掌握，则不显示振假名。">
                     <input type="checkbox" id="nihongo_helper_hide_known_furigana" />
                     <div class="flex-container flexFlowColumn alignItemsFlexStart">
-                        <span>Hide furigana for known words</span>
-                        <small class="notes">Words where all kanji are known won't show readings</small>
+                        <span>隐藏已掌握词语的振假名</span>
+                        <small class="notes">仅当词中所有汉字都已掌握时才隐藏读音。</small>
                     </div>
                 </label>
-                <label class="checkbox_label" for="nihongo_helper_kana_word_tooltips" title="Also make kana-only words hoverable for tooltip lookup in Inspect Mode.">
+                <label class="checkbox_label" for="nihongo_helper_kana_word_tooltips" title="在查词模式下，也可以悬停查看纯假名词语的释义。">
                     <input type="checkbox" id="nihongo_helper_kana_word_tooltips" />
                     <div class="flex-container flexFlowColumn alignItemsFlexStart">
-                        <span>Kana word tooltips</span>
-                        <small class="notes">Make kana-only words hoverable in inspect mode (more hover targets)</small>
+                        <span>支持纯假名查词</span>
+                        <small class="notes">开启后，鼠标悬停在纯假名词语上也会显示释义。</small>
                     </div>
                 </label>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_lookup_window">
-                        <span>Lookup window size: <span id="nihongo_helper_lookup_window_value">5</span></span>
+                        <span>查词范围 <span id="nihongo_helper_lookup_window_value">5</span></span>
                     </label>
                     <input type="range" id="nihongo_helper_lookup_window" min="1" max="10" step="1" value="5" />
-                    <small class="notes">Max tokens to combine for multi-word dictionary lookup (1 = disabled)</small>
+                    <small class="notes">一次查词最多合并的分词数量。设为 1 可关闭合并。</small>
                 </div>
                 <hr style="margin: 8px 0;" />
-                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">UI</span>
+                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">界面</span>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_panel_side">
-                        <span>Search panel side</span>
+                        <span>查词面板位置</span>
                     </label>
                     <select id="nihongo_helper_panel_side" class="text_pole">
-                        <option value="right">Right</option>
-                        <option value="left">Left</option>
+                        <option value="right">右侧</option>
+                        <option value="left">左侧</option>
                     </select>
                 </div>
                 <hr style="margin: 8px 0;" />
-                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">Language Assistant</span>
+                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">语言助手</span>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_chat_profile">
-                        <span>Connection profile</span>
+                        <span>连接配置</span>
                     </label>
                     <select id="nihongo_helper_chat_profile" class="text_pole">
-                        <option value="">— Use main model —</option>
+                        <option value="">使用主模型</option>
                     </select>
-                    <small class="notes">LLM profile for chat. Requires Connection Manager extension.</small>
+                    <small class="notes">对话使用的模型配置，需要启用连接管理器扩展。</small>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label>
-                        <span>My default tutor</span>
+                        <span>默认日语老师</span>
                     </label>
                     <div id="nihongo_helper_default_preset_card"></div>
-                    <small class="notes">Prompt preset used by default in any chat that hasn't been pinned to a specific tutor. Each chat can override this from the Language Assistant side panel. Import a JSON file to add custom presets.</small>
+                    <small class="notes">未单独指定老师的对话会使用此预设。可在语言助手侧栏为每个对话指定老师，也可以导入 JSON 预设。</small>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_history_mode">
-                        <span>Action instructions in history</span>
+                        <span>历史记录中的操作指令</span>
                     </label>
                     <select id="nihongo_helper_history_mode" class="text_pole">
-                        <option value="remove">Remove (cleanest)</option>
-                        <option value="deduplicate">Deduplicate (first of each type kept)</option>
-                        <option value="keep_last_n">Keep last N</option>
+                        <option value="remove">全部移除</option>
+                        <option value="deduplicate">去重（每类只保留第一条）</option>
+                        <option value="keep_last_n">保留最近几条</option>
                     </select>
-                    <small class="notes">How to handle old action system prompts in conversation history</small>
+                    <small class="notes">选择如何处理历史消息中由操作生成的系统提示词。</small>
                 </div>
                 <div id="nihongo_helper_keep_n_row" class="flex-container flexFlowColumn" style="margin-top: 4px; display: none;">
                     <label for="nihongo_helper_keep_n">
-                        <span>Keep last: <span id="nihongo_helper_keep_n_value">3</span></span>
+                        <span>保留条数 <span id="nihongo_helper_keep_n_value">3</span></span>
                     </label>
                     <input type="range" id="nihongo_helper_keep_n" min="1" max="10" step="1" value="3" />
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_max_history">
-                        <span>Max history messages: <span id="nihongo_helper_max_history_value">20</span></span>
+                        <span>历史消息上限 <span id="nihongo_helper_max_history_value">20</span></span>
                     </label>
                     <input type="range" id="nihongo_helper_max_history" min="4" max="50" step="2" value="20" />
-                    <small class="notes">Maximum conversation turns sent to the LLM as context</small>
+                    <small class="notes">作为上下文发送给模型的最大对话轮数。</small>
                 </div>
                 <hr style="margin: 8px 0;" />
-                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">Writing Feedback</span>
-                <small class="notes">Higher-order feedback on Japanese you write: grammar, naturalness, register, meaning, and word choice. Uses the same connection profile as the Language Assistant.</small>
+                <span style="font-weight: 600; font-size: 0.9em; opacity: 0.7;">写作反馈</span>
+                <small class="notes">检查日语语法、表达是否自然、语体、含义和用词。与语言助手共用连接配置。</small>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_auto_mode">
-                        <span>Automatic feedback</span>
+                        <span>自动反馈</span>
                     </label>
                     <select id="nihongo_helper_feedback_auto_mode" class="text_pole">
-                        <option value="off">Off</option>
-                        <option value="japanese">Japanese messages only</option>
+                        <option value="off">关闭</option>
+                        <option value="japanese">仅日语消息</option>
                     </select>
-                    <small class="notes">Automatically analyze eligible messages you send. <b>Each eligible message triggers an extra model request.</b></small>
+                    <small class="notes">自动分析你发送的符合条件的消息。 <b>每条符合条件的消息都会额外调用一次模型。</b></small>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_sensitivity">
-                        <span>Sensitivity</span>
+                        <span>纠错程度</span>
                     </label>
                     <select id="nihongo_helper_feedback_sensitivity" class="text_pole">
-                        <option value="essential">Essential — only real errors</option>
-                        <option value="balanced">Balanced — errors + useful improvements</option>
-                        <option value="strict">Strict — native-like polish</option>
+                        <option value="essential">基础 · 只指出错误</option>
+                        <option value="balanced">均衡 · 指出错误并提供改进建议</option>
+                        <option value="strict">严格 · 润色至接近母语水平</option>
                     </select>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_context">
-                        <span>Conversation context: <span id="nihongo_helper_feedback_context_value">4</span> message(s)</span>
+                        <span>上下文 <span id="nihongo_helper_feedback_context_value">4</span> 条消息</span>
                     </label>
                     <input type="range" id="nihongo_helper_feedback_context" min="0" max="10" step="1" value="4" />
-                    <small class="notes">Preceding main-chat messages included so feedback can judge naturalness and whether the reply fits.</small>
+                    <small class="notes">参考主对话中的前几条消息，判断表达是否自然、回复是否贴切。</small>
                 </div>
-                <label class="checkbox_label" for="nihongo_helper_feedback_expanded" title="Show attached feedback cards expanded by default instead of collapsed.">
+                <label class="checkbox_label" for="nihongo_helper_feedback_expanded" title="收到反馈时自动展开卡片。">
                     <input type="checkbox" id="nihongo_helper_feedback_expanded" />
-                    <span>Expand feedback cards by default</span>
+                    <span>默认展开反馈卡片</span>
                 </label>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_inline_mode">
-                        <span>Inline highlights</span>
+                        <span>原文标记</span>
                     </label>
                     <select id="nihongo_helper_feedback_inline_mode" class="text_pole">
-                        <option value="off">Off — show via the card's marker button</option>
-                        <option value="auto">Auto — on your latest message</option>
-                        <option value="always">Always — on every reviewed message</option>
+                        <option value="off">关闭 · 用卡片上的标记按钮查看</option>
+                        <option value="auto">自动 · 仅标记你最新发送的消息</option>
+                        <option value="always">始终 · 标记所有已检查的消息</option>
                     </select>
-                    <small class="notes">Underline flagged spans directly in the message. A marker button on each feedback card toggles it per message (hidden in <b>Always</b>).</small>
+                    <small class="notes">在原文中用下划线标出问题。可用反馈卡片上的按钮单独切换。选择“<b>始终</b>”时会隐藏按钮。</small>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_apply_policy">
-                        <span>Allow fixing sent messages</span>
+                        <span>允许修改已发送的消息</span>
                     </label>
                     <select id="nihongo_helper_feedback_apply_policy" class="text_pole">
-                        <option value="latest-only">Only the latest message (no reply yet)</option>
-                        <option value="one-reply">Up to one reply after it</option>
-                        <option value="always">Always</option>
+                        <option value="latest-only">仅限尚未收到回复的最新消息</option>
+                        <option value="one-reply">最多已收到一条回复</option>
+                        <option value="always">始终</option>
                     </select>
-                    <small class="notes">Whether feedback can edit an already-sent message in place. Editing rewrites the message; you may then re-swipe the reply.</small>
+                    <small class="notes">允许直接修改已发送的消息。修改后可重新生成回复。</small>
                 </div>
                 <div class="flex-container flexFlowColumn" style="margin-top: 4px;">
                     <label for="nihongo_helper_feedback_instructions">
-                        <span>Global feedback instructions</span>
+                        <span>全局反馈指令</span>
                     </label>
                     <textarea id="nihongo_helper_feedback_instructions" class="text_pole" rows="5" style="font-size: 0.85em;"></textarea>
-                    <small class="notes">The tutor's analysis philosophy. The machine-readable response format, categories, and severity scale are assembled automatically — you don't need to maintain any JSON here.</small>
+                    <small class="notes">设置老师的分析方式。系统会自动生成回复格式、类别和严重程度，无需编写 JSON。</small>
                     <div class="flex-container" style="margin-top: 4px;">
-                        <button id="nihongo_helper_feedback_instructions_reset" class="menu_button menu_button_icon" title="Reset global feedback instructions to the bundled default">
+                        <button id="nihongo_helper_feedback_instructions_reset" class="menu_button menu_button_icon" title="恢复内置的全局反馈指令">
                             <i class="fa-solid fa-rotate-left"></i>
-                            <span>Reset to default</span>
+                            <span>恢复默认设置</span>
                         </button>
                     </div>
                 </div>
                 <hr style="margin: 8px 0;" />
                 <div class="flex-container">
-                    <button id="nihongo_helper_open_kanji_manager" class="menu_button menu_button_icon" title="Open the Kanji Manager to browse, search, and mark kanji as known">
+                    <button id="nihongo_helper_open_kanji_manager" class="menu_button menu_button_icon" title="浏览、搜索汉字或将其标为已掌握">
                         <i class="fa-solid fa-book-open"></i>
-                        <span>Kanji Manager</span>
+                        <span>汉字管理器</span>
                     </button>
                 </div>
             </div>

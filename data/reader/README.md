@@ -9,8 +9,8 @@ independently of the code license.
 - Jitendex © Stephen Kraus 2023–2026, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   [Unofficial Chinese translation by greyindex](https://github.com/greyindex/jitendex-yomitan-zh/releases/tag/v2026.08.11-zh.4).
   The Chinese glosses were machine translated and reviewed by models. They may contain errors.
-  This adaptation retains short glosses under CC BY-SA 4.0, converts them to
-  traditional characters with OpenCC, and includes selected wording corrections.
+  This adaptation retains short glosses under CC BY-SA 4.0, uses the original
+  Simplified Chinese text, and includes selected wording corrections.
   No example sentences, images or audio are extracted.
 
 Download the following assets from the two releases and rename them in a scratch directory.
@@ -21,7 +21,7 @@ Download the following assets from the two releases and rename them in a scratch
 | jmnedict-all-3.6.2+20261228215504.json.zip | names.zip |
 | jitendex-yomitan-zh-full-review-dedup-20260927.zip | zh.zip |
 
-With Python 3.12 and opencc 1.4.2 installed, run
+With Python 3.12 installed, run
 `python -X utf8 /path/to/scripts/build-reader.py` from the scratch directory.
 The extension ships the results and does not require Python at runtime.
 

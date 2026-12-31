@@ -111,7 +111,7 @@ function element(tag, text) {
     return el;
 }
 
-const nameLabel = /^(姓氏|地名|車站|組織|公司|產品|作品|名字|女性名|男性名|人名|專名|團體|船名|虛構人物)$/;
+const nameLabel = /^(姓氏|地名|车站|组织|公司|产品|作品|名字|女性名|男性名|人名|专名|团体|船名|虚构人物)$/;
 
 function render(tip, word, reading, { key, entries }) {
     tip.replaceChildren(element('strong', key === word ? word : word + ' → ' + key));
@@ -134,10 +134,10 @@ function render(tip, word, reading, { key, entries }) {
         } else tip.append(line);
     }
     if (count) {
-        names.prepend(element('summary', '專名讀音 (' + count + ')'));
+        names.prepend(element('summary', '专名读音（' + count + '）'));
         tip.append(names);
     }
-    if (!rows.length) tip.append(element('small', '查無讀音'));
+    if (!rows.length) tip.append(element('small', '未找到读音'));
 }
 
 export async function initReader() {

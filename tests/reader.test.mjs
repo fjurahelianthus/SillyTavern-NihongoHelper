@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -60,4 +60,16 @@ test('passive hover ignores particles but explicit lookup remains available', as
     for (const pos of ['名詞', '動詞', '形容詞']) assert.equal(allowsHover(pos), true);
     assert.ok((await candidates('の', '', find)).entries['の']);
     assert.match(find('上書き')['うわがき'], /覆盖写入/);
+});
+
+test('exclude user messages, editor fields and text selections inside them', () => {
+    function element(selector) {
+        return { nodeType: 1, closest: selectors => selectors.split(', ').includes(selector) ? {} : null };
+    }
+    for (const selector of ['.mes[is_user="true"]', 'textarea', 'input', '#send_textarea', '[contenteditable]:not([contenteditable="false"])']) {
+        assert.ok(isUserContent(element(selector)));
+        assert.ok(isUserContent({ nodeType: 3, parentElement: element(selector) }));
+    }
+    assert.equal(isUserContent(element('.mes[is_user="false"]')), false);
+    assert.equal(isUserContent(null), false);
 });

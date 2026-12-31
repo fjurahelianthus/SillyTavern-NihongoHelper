@@ -3,6 +3,13 @@ import { deinflect } from './deinflect.js';
 const hira = text => text.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
 const han = /[\p{Script=Han}々]/u;
 const wordSelector = '#chat :is(.nihongo-word,.custom-nihongo-word)[data-word]';
+// Exclude authored messages and editors, including selections with text-node endpoints.
+const excludedSelector = '.mes[is_user="true"], textarea, input, [contenteditable]:not([contenteditable="false"]), #send_textarea';
+export function isUserContent(node) {
+    const el = node?.nodeType === 1 ? node : node?.parentElement;
+    return Boolean(el?.closest(excludedSelector));
+}
+
 let readings = {};
 const cache = new Map();
 
@@ -233,7 +240,7 @@ export async function initReader(tokenize) {
         }, pin ? 0 : 180);
     }
     document.addEventListener('pointerover', e => {
-        if (pinned || e.buttons || e.pointerType === 'touch') return;
+        if (isUserContent(e.target) || pinned || e.buttons || e.pointerType === 'touch') return;
         if (tip.contains(e.target)) return clearTimeout(timer);
         const el = e.target.closest(wordSelector);
         if (!el || !allowsHover(el.dataset.pos) || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
@@ -251,13 +258,14 @@ export async function initReader(tokenize) {
         if (!tip.contains(e.target)) close();
     });
     document.addEventListener('pointerup', e => {
-        if (tip.contains(e.target)) return;
+        if (tip.contains(e.target) || isUserContent(e.target)) return;
         const sel = window.getSelection();
         if (!sel?.rangeCount || sel.isCollapsed) {
             const el = e.target.closest(wordSelector);
             if (el && e.pointerType === 'touch') show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, true);
             return;
         }
+        if (isUserContent(sel.anchorNode) || isUserContent(sel.focusNode)) return;
         const range = sel.getRangeAt(0);
         const message = sel.anchorNode?.parentElement?.closest('#chat .mes_text, #chat .mes_reasoning');
         if (!message?.contains(sel.focusNode)) return;

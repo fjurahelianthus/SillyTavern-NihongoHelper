@@ -1,4 +1,4 @@
-import { alignRuby, readerSpans } from './reader.js';
+import { alignRuby, readerSpans, isUserContent } from './reader.js';
 import { EXTENSION_NAME } from '../index.js';
 import { nihongoSettings } from './settings.js';
 import { getKnownKanji, getLearningKanji } from './kanji-state.js';
@@ -275,7 +275,7 @@ function trackSeenWords(element) {
  * @param {boolean} [force=false] Force re-processing even if already processed
  */
 function processMessageElement(element, force = false) {
-    if (!canAnnotate()) return;
+    if (isUserContent(element) || !canAnnotate()) return;
 
     // Track whether this is a first-time process (for word tracking).
     // After SillyTavern's DOMPurify step our first-pass classes are prefixed with `custom-`,
@@ -297,7 +297,7 @@ function processMessageElement(element, force = false) {
             // and the tooltip's `closest('.nihongo-word')` ends up matching the inner per-kanji
             // wrapper instead of the outer greedy word.
             const parent = node.parentElement;
-            if (!parent) return NodeFilter.FILTER_REJECT;
+            if (!parent || isUserContent(parent)) return NodeFilter.FILTER_REJECT;
             if (parent.closest('ruby, code, pre, .nihongo-processed, .custom-nihongo-processed, .nihongo-word, .custom-nihongo-word, .nihongo-kanji, .custom-nihongo-kanji')) return NodeFilter.FILTER_REJECT;
             if (!containsJapanese(node.textContent || '')) return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
@@ -448,7 +448,7 @@ function addFuriganaToHTML(html) {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
             const parent = node.parentElement;
-            if (!parent) return NodeFilter.FILTER_REJECT;
+            if (!parent || isUserContent(parent)) return NodeFilter.FILTER_REJECT;
             if (parent.closest('ruby, code, pre, .nihongo-processed, .custom-nihongo-processed, .nihongo-word, .custom-nihongo-word, .nihongo-kanji, .custom-nihongo-kanji')) return NodeFilter.FILTER_REJECT;
             if (!containsJapanese(node.textContent || '')) return NodeFilter.FILTER_REJECT;
             return NodeFilter.FILTER_ACCEPT;
@@ -484,7 +484,7 @@ export async function initFurigana() {
     // Register formatting hook — processes HTML before it hits the DOM.
     // This covers all paths: streaming tokens, initial render, swipes, edits, etc.
     messageFormatter.addHook((mes, ctx) => {
-        if (ctx.isSystem) return mes;
+        if (ctx.isSystem || ctx.isUser) return mes;
         return addFuriganaToHTML(mes);
     });
 

@@ -1,3 +1,4 @@
+import { isUserContent } from './reader.js';
 import { getKanji, isKanjiDataLoaded } from './kanji-data.js';
 import { getKnownKanji, getState, setState } from './kanji-state.js';
 import { lookupMeaning, lookupAllMeanings, isMeaningAvailable } from './meaning-provider.js';
@@ -1182,6 +1183,7 @@ function scheduleShow(found, boundingEl) {
  * @returns {{ type: 'word'|'kanji', key: string, el: HTMLElement, word?: string, reading?: string, pos?: string, matchId?: string }|null}
  */
 function findTooltipTarget(target) {
+    if (isUserContent(target)) return null;
     if (!(target instanceof HTMLElement)) return null;
     // Kanji Manager tile — always kanji tooltip
     const tile = target.closest('.nihongo-km-tile[data-kanji]');
@@ -1435,6 +1437,8 @@ function onSelectionLookup() {
         hideTooltip();
     }
 
+    if (isUserContent(sel.anchorNode) || isUserContent(sel.focusNode)) return;
+    if (document.activeElement?.matches('textarea, input')) return;
     const text = sel.toString().trim();
     if (!text || text.length > 200) return; // sanity limit
     // Show tooltip for any selection that contains at least one Japanese character

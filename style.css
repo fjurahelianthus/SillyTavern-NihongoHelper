@@ -2829,3 +2829,7 @@
 #nihongo-reader-switch:focus-visible { outline: 2px solid currentColor; }
 #nihongo-reader-tip .nihongo-origin { margin: .1em 0 .25em; opacity: .85; }
 #nihongo-reader-tip strong rt { font-weight: 500; }
+
+#nihongo-reader-tip .nihongo-grouped { flex-wrap: wrap; gap: .05em .9em; }
+#nihongo-reader-tip .nihongo-grouped b { max-width: 100%; min-width: 0; word-break: keep-all; }
+#nihongo-reader-tip .nihongo-grouped span { flex: 1 0 auto; max-width: 100%; }

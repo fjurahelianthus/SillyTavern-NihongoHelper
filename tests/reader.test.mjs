@@ -168,3 +168,12 @@ test('English-only senses keep their original readings without fallback definiti
     assert.equal(find('フツーに')['フツーに'], '');
     assert.equal(data('origins')['ゲーム'][0][1], 'game');
 });
+test('numeral readings share one sense while additional meanings stay specific', () => {
+    const groups = groupReadings(Object.entries(find('一')));
+    const one = groups.filter(g => g.gloss === '一');
+    assert.equal(one.length, 1);
+    for (const kana of ['いち', 'ひと', 'ひ']) assert.ok(one[0].readings.includes(kana));
+    assert.deepEqual(groups.find(g => g.gloss === '其一').readings, ['ひとつ']);
+    assert.deepEqual(groups.find(g => g.gloss === '最、最好').readings, ['いっち']);
+    assert.equal(groupReadings(Object.entries(find('二'))).filter(g => !g.namesOnly).length, 1);
+});

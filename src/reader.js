@@ -322,12 +322,19 @@ export function groupReadings(rows) {
         // Also handle old cached shards containing English fallback definitions.
         const labels = [...new Set(raw.split('；').map(v => v.trim()).filter(v => /\p{Script=Han}/u.test(v)))];
         const senses = labels.filter(v => !nameLabel.test(v));
+        // 一、1 and 一 share the same sense. Keep extra senses like 其一
+        // attached only to their own reading, never to the entire numeral group.
         const gloss = (senses.length ? senses : labels).join('；');
-        if (!groups.has(gloss)) {
-            groups.set(gloss, { gloss, namesOnly: labels.length > 0 && !senses.length, readings: [] });
+        const numeric = /^([零〇一二三四五六七八九十百千万亿]+)、(.+)$/.exec(gloss);
+        const meanings = numeric ? [numeric[1]] : [gloss];
+        if (numeric && !/^[0-9,]+$/.test(numeric[2])) meanings.push(numeric[2]);
+        for (const meaning of meanings) {
+            if (!groups.has(meaning)) {
+                groups.set(meaning, { gloss: meaning, namesOnly: labels.length > 0 && !senses.length, readings: [] });
+            }
+            const group = groups.get(meaning);
+            if (!group.readings.some(r => hira(r) === hira(kana))) group.readings.push(kana);
         }
-        const group = groups.get(gloss);
-        if (!group.readings.some(r => hira(r) === hira(kana))) group.readings.push(kana);
     }
     return [...groups.values()];
 }
@@ -368,17 +375,15 @@ function render(tip, parts) {
             const compact = primary && (parts.length === 1 || inflection);
             const target = namesOnly && hasWord && !primary ? names : tip;
             if (target === names) nameCount += kana.length;
-            if (compact && kana.length > 1) {
-                target.append(element('small', (gloss ? '也读：' : '其他读音：') + kana.slice(1).join('、')));
-            }
-            if (compact && !gloss) continue;
+            if (compact && !gloss && kana.length === 1) continue;
             const line = element('div', '');
-            if (!compact) {
+            if (kana.length > 1) {
+                line.className = 'nihongo-grouped';
+                const prefix = parts.length > 1 ? key + ' · ' : '';
+                line.append(element('b', prefix + kana.join(' / ')));
+            } else if (!compact) {
                 const label = element('b', '');
-                if (kana.length > 1) {
-                    if (parts.length > 1) label.append(key + ' · ');
-                    label.append(kana.join('、'));
-                } else if (primary) label.append(key);
+                if (primary) label.append(key);
                 else appendRuby(label, key, kana[0]);
                 line.append(label);
             }

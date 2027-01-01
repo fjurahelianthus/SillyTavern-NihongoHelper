@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { wordAtOffset, groupReadings, inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { wordAtOffset, groupReadings, inflectionAt, isUserContent, allowsAutoLookup, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -55,11 +55,20 @@ test('unlisted tokens retain readings and unknown characters stay unannotated', 
     assert.equal(parts.map(p => p.surface).join(''), '架空語龍');
 });
 
-test('passive hover ignores particles but explicit lookup remains available', async () => {
-    for (const pos of ['助詞', '助動詞', '記号']) assert.equal(allowsHover(pos), false);
-    for (const pos of ['名詞', '動詞', '形容詞']) assert.equal(allowsHover(pos), true);
+test('hover and tap ignore particles but explicit lookup remains available', async () => {
+    for (const pos of ['助詞', '助動詞', '記号']) assert.equal(allowsAutoLookup({ pos, surface: 'テスト' }), false);
+    for (const pos of ['名詞', '動詞', '形容詞']) assert.equal(allowsAutoLookup({ pos, surface: 'テスト' }), true);
     assert.ok((await candidates('の', '', find)).entries['の']);
     assert.match(find('上書き')['うわがき'], /覆盖写入/);
+});
+
+test('automatic lookup skips isolated kana regardless of POS but keeps whole words and kanji', () => {
+    for (const surface of ['ん', 'の', 'お', 'っ', 'カ', 'ｶﾞ', 'か\u3099', 'ー']) {
+        assert.equal(allowsAutoLookup({ surface, pos: '名詞' }), false, surface);
+    }
+    for (const surface of ['猫', '人気', 'いい', 'こんにちは', 'テレビ', 'お茶']) {
+        assert.equal(allowsAutoLookup({ surface, pos: '名詞' }), true, surface);
+    }
 });
 
 test('exclude user messages, editor fields and text selections inside them', () => {
@@ -194,7 +203,7 @@ test('hover resolves a word inside a long original text without processing histo
     assert.equal(hit.surface, '人気');
     assert.equal(hit.offset, before.length);
     assert.equal(hit.reading, 'にんき');
-    assert.equal(allowsHover(wordAtOffset(text, before.length + 2, tokenize).pos), false);
+    assert.equal(allowsAutoLookup(wordAtOffset(text, before.length + 2, tokenize)), false);
     assert.equal(wordAtOffset('abc', 1, () => assert.fail('unexpected tokenization')), null);
 });
 
@@ -209,6 +218,7 @@ test('hover limits long unpunctuated text and preserves conjugated span offsets'
         token('食べ', '食べる', '動詞'), past,
     ]);
     assert.equal(hit.surface, '食べた');
+    assert.ok(allowsAutoLookup(hit));
     assert.equal(hit.offset, 2);
     assert.equal(hit.inflection, '过去');
 });

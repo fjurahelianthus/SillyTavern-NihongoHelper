@@ -397,9 +397,10 @@ function render(tip, parts) {
     if (!hasReading) tip.append(element('small', '未找到读音'));
 }
 
-// Filtering belongs to passive hover only. Tap and selection are explicit requests.
-export function allowsHover(pos) {
-    return pos !== '助詞' && pos !== '助動詞' && pos !== '記号';
+// Filter the complete span after grouping inflections. Manual selections bypass this.
+export function allowsAutoLookup({ surface, pos }) {
+    if (pos === '助詞' || pos === '助動詞' || pos === '記号') return false;
+    return !/^[\p{Script=Hiragana}\p{Script=Katakana}ーｰ]$/u.test(surface.normalize('NFKC'));
 }
 
 // Resolve offsets in the original UTF-16 text. Keep tokenization independent
@@ -428,7 +429,7 @@ export function wordAtOffset(text, offset, tokenize) {
 
 // A caret points between characters. Check both neighboring glyphs so that
 // hovering the right half of a glyph never picks the following word or whitespace.
-function pointLookup(message, x, y, tokenize, touch) {
+function pointLookup(message, x, y, tokenize) {
     const caret = document.caretPositionFromPoint?.(x, y) ?? document.caretRangeFromPoint?.(x, y);
     const node = caret?.offsetNode ?? caret?.startContainer;
     if (node?.nodeType !== 3 || !message.contains(node) || isUserContent(node)
@@ -444,7 +445,7 @@ function pointLookup(message, x, y, tokenize, touch) {
         const rect = range.getBoundingClientRect();
         if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) continue;
         const span = wordAtOffset(node.data, i, tokenize);
-        if (!span || (!touch && !allowsHover(span.pos))) return null;
+        if (!span || !allowsAutoLookup(span)) return null;
         return { span, rect, node };
     }
     return null;
@@ -515,7 +516,7 @@ export async function initReader(tokenize, enabled = () => true) {
     }
     function inspect(message, x, y, touch = false) {
         if (!message.isConnected || !enabled()) return close();
-        const hit = pointLookup(message, x, y, tokenize, touch);
+        const hit = pointLookup(message, x, y, tokenize);
         if (!hit) return close();
         const { span, rect, node } = hit;
         show(span.surface, rect, span.reading, span.base, touch, span, node);

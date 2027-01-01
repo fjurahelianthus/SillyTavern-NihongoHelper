@@ -315,11 +315,29 @@ function appendOrigin(tip, title, word, options, single) {
     }
 }
 
+// Group by the text actually displayed, separately for each word in a selection.
+export function groupReadings(rows) {
+    const groups = new Map();
+    for (const [kana, raw] of rows) {
+        // Also handle old cached shards containing English fallback definitions.
+        const labels = [...new Set(raw.split('；').map(v => v.trim()).filter(v => /\p{Script=Han}/u.test(v)))];
+        const senses = labels.filter(v => !nameLabel.test(v));
+        const gloss = (senses.length ? senses : labels).join('；');
+        if (!groups.has(gloss)) {
+            groups.set(gloss, { gloss, namesOnly: labels.length > 0 && !senses.length, readings: [] });
+        }
+        const group = groups.get(gloss);
+        if (!group.readings.some(r => hira(r) === hira(kana))) group.readings.push(kana);
+    }
+    return [...groups.values()];
+}
+
 function render(tip, parts) {
     const title = element('strong', '');
     tip.replaceChildren(title);
     const names = element('details', '');
     let hasReading = false;
+    let nameCount = 0;
     for (const { surface, reading, key, entries, base, inflection, potential } of parts) {
         const rows = Object.entries(entries);
         rows.sort(([a], [b]) => Number(hira(b) === reading) - Number(hira(a) === reading));
@@ -342,24 +360,34 @@ function render(tip, parts) {
             appendRuby(alt, potential, readings[potential]);
             tip.append(alt);
         }
-        const hasWord = rows.some(([, label]) => !nameLabel.test(label.split('；')[0]));
-        for (const [kana, gloss] of rows) {
+        const groups = groupReadings(rows);
+        const hasWord = groups.some(group => !group.namesOnly);
+        const displayed = inflection ? first : key === surface ? sound : '';
+        for (const { gloss, readings: kana, namesOnly } of groups) {
+            const primary = displayed && hira(kana[0]) === hira(displayed);
+            const compact = primary && (parts.length === 1 || inflection);
+            const target = namesOnly && hasWord && !primary ? names : tip;
+            if (target === names) nameCount += kana.length;
+            if (compact && kana.length > 1) {
+                target.append(element('small', (gloss ? '也读：' : '其他读音：') + kana.slice(1).join('、')));
+            }
+            if (compact && !gloss) continue;
             const line = element('div', '');
-            const meanings = gloss.split('；').filter(value => !nameLabel.test(value));
-            const primary = key === surface && hira(kana) === hira(sound || '');
-            if (inflection ? kana !== first : !primary || parts.length > 1) {
+            if (!compact) {
                 const label = element('b', '');
-                if (primary) label.append(key);
-                else appendRuby(label, key, kana);
+                if (kana.length > 1) {
+                    if (parts.length > 1) label.append(key + ' · ');
+                    label.append(kana.join('、'));
+                } else if (primary) label.append(key);
+                else appendRuby(label, key, kana[0]);
                 line.append(label);
             }
-            line.append(element('span', meanings.join('；') || gloss));
-            if (hasWord && !meanings.length && !primary) names.append(line);
-            else tip.append(line);
+            if (gloss) line.append(element('span', gloss));
+            target.append(line);
         }
     }
-    if (names.childElementCount) {
-        names.prepend(element('summary', '专名读音（' + names.childElementCount + '）'));
+    if (nameCount) {
+        names.prepend(element('summary', '专名读音（' + nameCount + '）'));
         tip.append(names);
     }
     if (!hasReading) tip.append(element('small', '未找到读音'));

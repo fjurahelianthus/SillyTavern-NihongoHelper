@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { groupReadings, inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -143,4 +143,28 @@ test('origins keep direct loans, abbreviations, variants and alternative sources
     assert.equal(origins['サラリーマン'][0][2], 'wasei');
     assert.deepEqual(origins['パン'].map(row => row[1]).sort(), ['pan', 'pão']);
     assert.equal(origins['カタカナ'], undefined);
+});
+
+test('same gloss groups alternate readings without merging unrelated meanings', () => {
+    const rows = groupReadings(Object.entries(find('人気')));
+    assert.deepEqual(rows.find(g => g.gloss === '人的气息、人迹').readings, ['ひとけ','ひとげ']);
+    assert.equal(rows.length, 3);
+    assert.equal(groupReadings(Object.entries(find('高い'))).length, 1);
+    assert.deepEqual(groupReadings(Object.entries(find('日本')))[0].readings, ['にほん','にっぽん']);
+});
+
+test('drop English-only glosses but keep readings and group names separately', () => {
+    const rows = groupReadings([['くる','来；come'], ['クる','来'], ['あす','tomorrow'],
+        ['ひもと','姓氏'], ['やまと','姓氏']]);
+    assert.deepEqual(rows, [
+        {gloss:'来', namesOnly:false, readings:['くる']},
+        {gloss:'', namesOnly:false, readings:['あす']},
+        {gloss:'姓氏', namesOnly:true, readings:['ひもと','やまと']},
+    ]);
+});
+
+test('English-only senses keep their original readings without fallback definitions', () => {
+    assert.equal(find('一刀')['ひとかたな'], '');
+    assert.equal(find('フツーに')['フツーに'], '');
+    assert.equal(data('origins')['ゲーム'][0][1], 'game');
 });

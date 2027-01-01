@@ -44,7 +44,7 @@ def entries(file):
 def add(word, reading, label):
     bucket = shards[sum(map(ord, word)) % len(shards)]
     values = bucket.setdefault(word, {})
-    old = values.get(reading, '')
+    old = values.setdefault(reading, '')
     if label not in old.split('；') and (not old or len(old) < 50):
         values[reading] = '；'.join(filter(None, [old, label]))
 
@@ -76,7 +76,8 @@ for w in entries('words.zip'):
             label = zh.get(int(w['id'])) if senses[0] is w['sense'][0] else None
             if label and len(senses) != len(w['sense']):
                 label = label.split('、')[0]
-            label = label or ', '.join(g['text'] for g in senses[0]['gloss'][:2])[:65]
+            # Keep readings even if this sense has no Chinese gloss.
+            label = label or ''
             add(s, r, overrides.get((s, r), label))
             if k:
                 add(r, r, label)

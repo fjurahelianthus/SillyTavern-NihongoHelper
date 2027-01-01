@@ -16,7 +16,7 @@ export function tokenizeSelection(text) {
 }
 
 function canAnnotate() {
-    return tokenizer && (nihongoSettings.readerOnly || nihongoSettings.enabled);
+    return tokenizer && !nihongoSettings.readerPaused && (nihongoSettings.readerOnly || nihongoSettings.enabled);
 }
 
 
@@ -325,6 +325,16 @@ function processMessageElement(element, force = false) {
     // Auto-track seen words on first-time processing only
     if (isFirstPass && !nihongoSettings.readerOnly) {
         trackSeenWords(element);
+    }
+}
+
+// Only undo our own wrappers. Original chat content and authored ruby stay intact.
+export function refreshReader() {
+    if (nihongoSettings.readerPaused) {
+        const chat = document.getElementById('chat');
+        if (chat) stripFurigana(chat);
+    } else {
+        processAllMessages();
     }
 }
 

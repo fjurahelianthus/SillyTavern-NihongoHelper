@@ -20,6 +20,7 @@ import { DEFAULT_GLOBAL_FEEDBACK_INSTRUCTIONS } from './feedback-schema.js';
 const defaultSettings = {
     enabled: true,
     readerOnly: true,
+    readerPaused: false,
     hoverOnly: false,
     highlightKnown: true,
     fontSize: 1.0,
@@ -70,6 +71,13 @@ function ensureSettings() {
  * Exported settings object with getters for easy access.
  */
 export const nihongoSettings = {
+    get readerPaused() {
+        return activeReaderMode && Boolean(extension_settings[EXTENSION_KEY]?.readerPaused);
+    },
+    set readerPaused(value) {
+        ensureSettings().readerPaused = Boolean(value);
+        saveSettingsDebounced();
+    },
     get readerOnly() {
         return activeReaderMode;
     },

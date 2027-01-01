@@ -1,6 +1,6 @@
 import { initSettings, injectSettingsUI, nihongoSettings } from './src/settings.js';
 import { initReader } from './src/reader.js';
-import { initFurigana, tokenizeSelection } from './src/furigana.js';
+import { initFurigana, tokenizeSelection, refreshReader } from './src/furigana.js';
 import { initKanjiManager } from './src/kanji-manager.js';
 import { loadKanjiState } from './src/kanji-state.js';
 import { injectWandMenu } from './src/wand-menu.js';
@@ -43,7 +43,8 @@ export async function init() {
     initSettings();
     if (nihongoSettings.readerOnly) {
         await injectSettingsUI();
-        await initReader(tokenizeSelection);
+        const closePopup = await initReader(tokenizeSelection, () => !nihongoSettings.readerPaused);
+        installReaderSwitch(closePopup);
         await initFurigana();
         initialized = true;
         return;
@@ -126,4 +127,29 @@ async function onChatChanged() {
     // Always refresh selectors so the chain button + title reflect the new
     // chat's binding state, even when the preset itself didn't change.
     refreshAllPresetSelectors();
+}
+
+// A single extension-wide preference. Chat changes never reset it.
+function installReaderSwitch(closePopup) {
+    const host = document.getElementById('leftSendForm') ?? document.getElementById('rightSendForm');
+    if (!host || document.getElementById('nihongo-reader-switch')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'nihongo-reader-switch';
+    button.className = 'interactable';
+    button.textContent = 'あ';
+    button.setAttribute('aria-label', '日语助手（所有对话）');
+    function update() {
+        const paused = nihongoSettings.readerPaused;
+        button.setAttribute('aria-pressed', String(!paused));
+        button.title = paused ? '开启日语助手（所有对话）' : '暂停日语助手（所有对话）';
+    }
+    button.addEventListener('click', () => {
+        nihongoSettings.readerPaused = !nihongoSettings.readerPaused;
+        closePopup();
+        update();
+        refreshReader();
+    });
+    update();
+    host.append(button);
 }

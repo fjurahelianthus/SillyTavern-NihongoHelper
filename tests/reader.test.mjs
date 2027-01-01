@@ -132,3 +132,15 @@ test('suru noun keeps its full lemma even when only the noun has a gloss', async
     assert.equal(part.inflection, '礼貌 · 过去');
     assert.equal(part.key, '勉強');
 });
+
+test('origins keep direct loans, abbreviations, variants and alternative sources distinct', () => {
+    const origins = data('origins');
+    assert.deepEqual(origins['アルバイト'], [['de', 'Arbeit', 'loan', '']]);
+    assert.deepEqual(origins['テレビ'], [['en', 'television', 'loan', 'テレビジョン']]);
+    assert.equal(origins['スマホ'][0][3], 'スマートフォン');
+    assert.equal(origins['コンピュータ'][0][1], 'computer');
+    assert.deepEqual(origins['コンピュータ'], origins['コンピューター']);
+    assert.equal(origins['サラリーマン'][0][2], 'wasei');
+    assert.deepEqual(origins['パン'].map(row => row[1]).sort(), ['pan', 'pão']);
+    assert.equal(origins['カタカナ'], undefined);
+});

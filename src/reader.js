@@ -12,6 +12,7 @@ export function isUserContent(node) {
 
 let readings = {};
 let potentials = {};
+let origins = {};
 const cache = new Map();
 
 async function fetchData(name) {
@@ -161,6 +162,12 @@ export function readerSpans(tokens, index = readings) {
             candidate += next.surface_form;
             if (!next.reading || next.reading === '*') missing = true;
             else sound += hira(next.reading);
+            if (Object.hasOwn(origins, candidate)) {
+                surface = candidate;
+                reading = hira(candidate);
+                end = j + 1;
+                continue;
+            }
             if (!Object.hasOwn(index, candidate)) continue;
             const value = index[candidate];
             const isName = value.startsWith('@');
@@ -242,7 +249,7 @@ export async function resolveSelection(word, reading, base, tokenize, find = loo
         }
     }
     const exact = await search(word);
-    if (exact.key === word && Object.keys(exact.entries).length && (!base || base === word)) {
+    if (Object.hasOwn(origins, word) || (exact.key === word && Object.keys(exact.entries).length && (!base || base === word))) {
         return [{ surface: word, reading, ...exact }];
     }
     spans ??= readerSpans(tokenize(word), index);
@@ -280,6 +287,34 @@ function appendRuby(parent, word, kana) {
     }
 }
 
+const languages = new Intl.DisplayNames(['zh-Hans'], { type: 'language' });
+function languageName(code) {
+    return code.split(',').map(id => {
+        try { return languages.of(id); } catch { return id; }
+    }).join('／');
+}
+
+// Multiple etymologies are alternatives, not a claim about the current sense.
+function appendOrigin(tip, title, word, options, single) {
+    const unique = options.length === 1;
+    if (unique) {
+        const ruby = element('ruby', word);
+        ruby.append(element('rt', options[0][1]));
+        title.append(ruby);
+    } else title.append(word);
+    for (const [code, spelling, kind, full] of options) {
+        const lang = languageName(code);
+        const label = kind === 'wasei' ? (code === 'en' ? '和制英语' : '和制外来语 · ' + lang) : lang;
+        const line = element('small', '');
+        line.className = 'nihongo-origin';
+        if (!single) line.append(word + ' · ');
+        if (!unique) line.append(spelling + ' · ');
+        line.append(label);
+        if (full) line.append(' · ' + full + ' 的缩写');
+        tip.append(line);
+    }
+}
+
 function render(tip, parts) {
     const title = element('strong', '');
     tip.replaceChildren(title);
@@ -290,8 +325,10 @@ function render(tip, parts) {
         rows.sort(([a], [b]) => Number(hira(b) === reading) - Number(hira(a) === reading));
         const first = rows[0]?.[0];
         const sound = reading || (key === surface ? first : '');
-        appendRuby(title, surface, sound);
-        hasReading ||= Boolean(sound || first);
+        const source = origins[surface.normalize('NFKC')];
+        if (Array.isArray(source)) appendOrigin(tip, title, surface, source, parts.length === 1);
+        else appendRuby(title, surface, sound);
+        hasReading ||= Boolean(sound || first || source);
         if (inflection) {
             const info = element('small', '');
             info.className = 'nihongo-inflection';
@@ -333,7 +370,7 @@ export function allowsHover(pos) {
     return pos !== '助詞' && pos !== '助動詞' && pos !== '記号';
 }
 
-export async function initReader(tokenize) {
+export async function initReader(tokenize, enabled = () => true) {
     const tip = element('aside', '');
     tip.id = 'nihongo-reader-tip';
     tip.hidden = true;
@@ -362,7 +399,7 @@ export async function initReader(tokenize) {
                 console.warn(error);
                 result = [{ surface: word, reading, key: word, entries: {} }];
             }
-            if (id !== version) return;
+            if (id !== version || !enabled()) return;
             render(tip, result);
             tip.hidden = false;
             tip.scrollTop = 0;
@@ -371,7 +408,7 @@ export async function initReader(tokenize) {
         }, pin ? 0 : 180);
     }
     document.addEventListener('pointerover', e => {
-        if (isUserContent(e.target) || pinned || e.buttons || e.pointerType === 'touch') return;
+        if (!enabled() || isUserContent(e.target) || pinned || e.buttons || e.pointerType === 'touch') return;
         if (tip.contains(e.target)) return clearTimeout(timer);
         const el = e.target.closest(wordSelector);
         if (!el || !allowsHover(el.dataset.pos) || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
@@ -389,7 +426,7 @@ export async function initReader(tokenize) {
         if (!tip.contains(e.target)) close();
     });
     document.addEventListener('pointerup', e => {
-        if (tip.contains(e.target) || isUserContent(e.target)) return;
+        if (!enabled() || tip.contains(e.target) || isUserContent(e.target)) return;
         const sel = window.getSelection();
         if (!sel?.rangeCount || sel.isCollapsed) {
             const el = e.target.closest(wordSelector);
@@ -412,11 +449,16 @@ export async function initReader(tokenize) {
     document.addEventListener('scroll', e => { if (!tip.contains(e.target)) close(); }, true);
     window.addEventListener('resize', close);
     try {
-        [readings, potentials] = await Promise.all([
+        [readings, potentials, origins] = await Promise.all([
             fetchData('readings'),
             fetchData('potential').catch(() => ({})),
+            fetchData('origins').catch(error => {
+                console.warn('NihongoHelper: loanword data unavailable', error);
+                return {};
+            }),
         ]);
     } catch (error) {
         console.warn('NihongoHelper: using tokenizer readings only', error);
     }
+    return close;
 }

@@ -2802,3 +2802,30 @@
 #nihongo-reader-tip summary, #nihongo-reader-tip small { display: block; opacity: .72; font-size: .86em; }
 #nihongo-reader-tip summary { display: list-item; cursor: pointer; }
 #nihongo-reader-tip[hidden] { display: none; }
+
+#nihongo-reader-switch {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--bottomFormIconSize, 2rem);
+    min-height: var(--bottomFormIconSize, 2rem);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--SmartThemeBodyColor, currentColor);
+    font: 700 1.25rem/1 sans-serif;
+    cursor: pointer;
+}
+#nihongo-reader-switch[aria-pressed="false"] { opacity: .55; }
+#nihongo-reader-switch[aria-pressed="false"]::after {
+    content: "";
+    position: absolute;
+    width: 95%;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(-45deg);
+}
+#nihongo-reader-switch:focus-visible { outline: 2px solid currentColor; }
+#nihongo-reader-tip .nihongo-origin { margin: .1em 0 .25em; opacity: .85; }
+#nihongo-reader-tip strong rt { font-weight: 500; }

@@ -1,5 +1,2 @@
-# Raw data sources (processed outputs ARE tracked)
-data/kanji-raw.json
-data/jmdict-raw.json
-data/frequency-sources/
-data/downloads/
+__pycache__/
+*.pyc

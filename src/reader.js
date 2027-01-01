@@ -458,19 +458,24 @@ export async function initReader(tokenize, enabled = () => true) {
     document.body.append(tip);
     let version = 0, timer, pinned = false;
     let hoverTimer, hideTimer, pending = false;
+    let touchMessage = null, selectionTimer, docked = false;
     function close() {
+        clearTimeout(selectionTimer);
+        docked = false;
         cancelHover();
         clearTimeout(timer);
         version++;
         pinned = pending = false;
         tip.hidden = true;
     }
-    function show(word, rect, reading = '', base = '', pin = false, hint = {}, anchor) {
+    function show(word, rect, reading = '', base = '', pin = false, hint = {}, anchor, dock = false) {
         close();
+        docked = dock;
         pinned = pin;
         pending = true;
         const id = version;
         const position = () => {
+            if (id !== version || dock) return;
             tip.style.left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8)) + 'px';
             const y = rect.bottom + 5;
             tip.style.top = Math.max(8, y + tip.offsetHeight < innerHeight ? y : rect.top - tip.offsetHeight - 5) + 'px';
@@ -486,6 +491,14 @@ export async function initReader(tokenize, enabled = () => true) {
             if (id !== version) return;
             pending = false;
             if (!enabled() || !anchor.isConnected) return close();
+            if (dock) {
+                // Keep the native selection handles and copy menu unobstructed.
+                tip.style.removeProperty('left');
+                tip.style.removeProperty('top');
+                tip.dataset.edge = rect.top + rect.bottom > innerHeight ? 'top' : 'bottom';
+            } else {
+                delete tip.dataset.edge;
+            }
             render(tip, result);
             tip.hidden = false;
             tip.scrollTop = 0;
@@ -527,32 +540,53 @@ export async function initReader(tokenize, enabled = () => true) {
     document.addEventListener('pointerout', e => {
         if (!pinned && (!e.relatedTarget || (tip.contains(e.target) && !tip.contains(e.relatedTarget)))) leave();
     });
-    document.addEventListener('pointerdown', e => {
-        if (!tip.contains(e.target)) close();
-    });
-    document.addEventListener('pointercancel', close);
-    document.addEventListener('pointerup', e => {
-        if (!enabled() || tip.contains(e.target) || isUserContent(e.target)) return;
-        const sel = window.getSelection();
-        if (!sel?.rangeCount || sel.isCollapsed) {
-            const message = e.target.closest(messageSelector);
-            if (message && e.pointerType === 'touch' && !e.target.closest(excludedText)) {
-                inspect(message, e.clientX, e.clientY, true);
-            }
-            return;
-        }
+    function lookupSelection(sel, touch = false) {
+        if (!sel?.rangeCount || sel.isCollapsed || !enabled()) return;
         if (isUserContent(sel.anchorNode) || isUserContent(sel.focusNode)) return;
         const range = sel.getRangeAt(0);
         const start = range.startContainer;
         const el = start.nodeType === 1 ? start : start.parentElement;
         const message = el?.closest(messageSelector);
+        if (touch && message !== touchMessage) return;
         if (!message?.contains(range.endContainer) || el.closest(excludedText)) return;
         const word = range.toString().trim();
         if (!word || word.length > 64 || !japanese.test(word)) return;
         const hint = start.nodeType === 3 && start === range.endContainer
             ? wordAtOffset(start.data, range.startOffset, tokenize) : null;
         const data = hint?.surface === word ? hint : {};
-        show(word, range.getBoundingClientRect(), data.reading, data.base, true, data, start);
+        show(word, range.getBoundingClientRect(), data.reading, data.base, true, data, start, touch);
+    }
+
+    // Native selection handles can change the range without a pointerup.
+    function scheduleSelection() {
+        const sel = window.getSelection();
+        if (!touchMessage || !enabled() || tip.contains(sel?.anchorNode)) return;
+        if (!sel?.rangeCount || sel.isCollapsed) {
+            if (docked) close();
+            return;
+        }
+        close();
+        docked = true;
+        selectionTimer = setTimeout(() => lookupSelection(window.getSelection(), true), 120);
+    }
+    document.addEventListener('selectionchange', scheduleSelection);
+    document.addEventListener('pointerdown', e => {
+        if (tip.contains(e.target)) return;
+        close();
+        touchMessage = e.pointerType === 'touch' && !isUserContent(e.target)
+            ? e.target.closest(messageSelector) : null;
+    });
+    document.addEventListener('pointercancel', () => {
+        if (!docked) close();
+    });
+    document.addEventListener('pointerup', e => {
+        if (!enabled() || tip.contains(e.target) || isUserContent(e.target)) return;
+        const sel = window.getSelection();
+        if (e.pointerType !== 'touch') return lookupSelection(sel);
+        if (sel?.rangeCount && !sel.isCollapsed) return scheduleSelection();
+        if (touchMessage && !e.target.closest(excludedText)) {
+            inspect(touchMessage, e.clientX, e.clientY, true);
+        }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('scroll', e => { if (!tip.contains(e.target)) close(); }, true);

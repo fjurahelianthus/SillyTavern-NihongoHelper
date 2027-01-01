@@ -13,15 +13,15 @@
  */
 
 /* Base ruby styling */
-#chat .mes ruby {
+#chat .mes :is(.nihongo-processed, .custom-nihongo-processed) ruby {
     ruby-align: center;
 }
 
-#chat .mes ruby rp {
+#chat .mes :is(.nihongo-processed, .custom-nihongo-processed) ruby rp {
     display: none;
 }
 
-#chat .mes ruby rt {
+#chat .mes :is(.nihongo-processed, .custom-nihongo-processed) ruby rt {
     font-size: calc(1em * var(--nihongo-furigana-scale, 0.75));
     line-height: 1;
     user-select: none;
@@ -35,7 +35,7 @@
 }
 
 /* Reserve space for furigana even when hidden (prevents layout shifts) */
-#chat .mes ruby rt {
+#chat .mes :is(.nihongo-processed, .custom-nihongo-processed) ruby rt {
     visibility: visible;
 }
 

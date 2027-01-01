@@ -2,7 +2,6 @@ import { deinflect } from './deinflect.js';
 
 const hira = text => text.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
 const han = /[\p{Script=Han}々]/u;
-const wordSelector = '#chat :is(.nihongo-word,.custom-nihongo-word)[data-word]';
 // Exclude authored messages and editors, including selections with text-node endpoints.
 const excludedSelector = '.mes[is_user="true"], textarea, input, [contenteditable]:not([contenteditable="false"]), #send_textarea';
 export function isUserContent(node) {
@@ -403,21 +402,73 @@ export function allowsHover(pos) {
     return pos !== '助詞' && pos !== '助動詞' && pos !== '記号';
 }
 
+// Resolve offsets in the original UTF-16 text. Keep tokenization independent
+// of the number of messages and of the length of an unbroken paragraph.
+const messageSelector = '#chat .mes_text, #chat .mes_reasoning';
+const excludedText = 'code, pre, rt, rp, script, style';
+const japanese = /[ぁ-ヿ\p{Script=Han}]/u;
+
+export function wordAtOffset(text, offset, tokenize) {
+    if (offset < 0 || offset >= text.length || !japanese.test(String.fromCodePoint(text.codePointAt(offset)))) return null;
+    const left = text.slice(Math.max(0, offset - 96), offset).split(/[。！？\r\n]/).pop();
+    const right = text.slice(offset, offset + 96).split(/[。！？\r\n]/, 1)[0];
+    const input = left + right;
+    const tokens = tokenize(input);
+    let start = 0;
+    for (const span of readerSpans(tokens)) {
+        const at = input.indexOf(span.surface, start);
+        if (at === -1 || at > left.length) break;
+        start = at + span.surface.length;
+        if (start > left.length) {
+            return { ...span, pos: tokens[span.start].pos, offset: offset - left.length + at };
+        }
+    }
+    return null;
+}
+
+// A caret points between characters. Check both neighboring glyphs so that
+// hovering the right half of a glyph never picks the following word or whitespace.
+function pointLookup(message, x, y, tokenize, touch) {
+    const caret = document.caretPositionFromPoint?.(x, y) ?? document.caretRangeFromPoint?.(x, y);
+    const node = caret?.offsetNode ?? caret?.startContainer;
+    if (node?.nodeType !== 3 || !message.contains(node) || isUserContent(node)
+        || node.parentElement.closest(excludedText)) return null;
+    const offset = caret.offset ?? caret.startOffset;
+    const range = document.createRange();
+    for (let i of [offset, offset - 1]) {
+        if (i < 0 || i >= node.length) continue;
+        if (i && /[\uDC00-\uDFFF]/.test(node.data[i])) i--;
+        const width = node.data.codePointAt(i) > 0xffff ? 2 : 1;
+        range.setStart(node, i);
+        range.setEnd(node, i + width);
+        const rect = range.getBoundingClientRect();
+        if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) continue;
+        const span = wordAtOffset(node.data, i, tokenize);
+        if (!span || (!touch && !allowsHover(span.pos))) return null;
+        return { span, rect, node };
+    }
+    return null;
+}
+
+
 export async function initReader(tokenize, enabled = () => true) {
     const tip = element('aside', '');
     tip.id = 'nihongo-reader-tip';
     tip.hidden = true;
     document.body.append(tip);
     let version = 0, timer, pinned = false;
+    let hoverTimer, hideTimer, pending = false;
     function close() {
+        cancelHover();
         clearTimeout(timer);
         version++;
-        pinned = false;
+        pinned = pending = false;
         tip.hidden = true;
     }
-    function show(word, rect, reading = '', base = '', pin = false, hint = {}) {
+    function show(word, rect, reading = '', base = '', pin = false, hint = {}, anchor) {
         close();
         pinned = pin;
+        pending = true;
         const id = version;
         const position = () => {
             tip.style.left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8)) + 'px';
@@ -432,51 +483,76 @@ export async function initReader(tokenize, enabled = () => true) {
                 console.warn(error);
                 result = [{ surface: word, reading, key: word, entries: {} }];
             }
-            if (id !== version || !enabled()) return;
+            if (id !== version) return;
+            pending = false;
+            if (!enabled() || !anchor.isConnected) return close();
             render(tip, result);
             tip.hidden = false;
             tip.scrollTop = 0;
             position();
             tip.querySelector('details')?.addEventListener('toggle', position);
-        }, pin ? 0 : 180);
+        }, 0);
     }
-    document.addEventListener('pointerover', e => {
-        if (!enabled() || isUserContent(e.target) || pinned || e.buttons || e.pointerType === 'touch') return;
-        if (tip.contains(e.target)) return clearTimeout(timer);
-        const el = e.target.closest(wordSelector);
-        if (!el || !allowsHover(el.dataset.pos) || el.contains(e.relatedTarget) || !/[ぁ-ヿ\p{Script=Han}]/u.test(el.dataset.word)) return;
-        show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, false, el.dataset);
+    // One delegated listener, no text wrappers or per-message listeners.
+    // Wait for a stationary pointer before layout reads and tokenization.
+    function cancelHover() {
+        clearTimeout(hoverTimer);
+        clearTimeout(hideTimer);
+        hideTimer = undefined;
+    }
+    function inspect(message, x, y, touch = false) {
+        if (!message.isConnected || !enabled()) return close();
+        const hit = pointLookup(message, x, y, tokenize, touch);
+        if (!hit) return close();
+        const { span, rect, node } = hit;
+        show(span.surface, rect, span.reading, span.base, touch, span, node);
+    }
+    function leave() {
+        clearTimeout(hoverTimer);
+        if (pending) return close();
+        if (!pinned && !hideTimer && !tip.hidden) hideTimer = setTimeout(close, 180);
+    }
+    document.addEventListener('pointermove', e => {
+        if (pinned || e.buttons || e.pointerType === 'touch' || !enabled()) return;
+        if (tip.contains(e.target)) {
+            cancelHover();
+            return;
+        }
+        const message = e.target.closest(messageSelector);
+        if (!message || isUserContent(e.target) || e.target.closest(excludedText)) return leave();
+        cancelHover();
+        const { clientX, clientY } = e;
+        hoverTimer = setTimeout(() => inspect(message, clientX, clientY), 180);
     });
     document.addEventListener('pointerout', e => {
-        if (pinned) return;
-        const el = e.target.closest(wordSelector + ', #nihongo-reader-tip');
-        if (!el || el.contains(e.relatedTarget) || tip.contains(e.relatedTarget)) return;
-        clearTimeout(timer);
-        version++;
-        timer = setTimeout(close, 160);
+        if (!pinned && (!e.relatedTarget || (tip.contains(e.target) && !tip.contains(e.relatedTarget)))) leave();
     });
     document.addEventListener('pointerdown', e => {
         if (!tip.contains(e.target)) close();
     });
+    document.addEventListener('pointercancel', close);
     document.addEventListener('pointerup', e => {
         if (!enabled() || tip.contains(e.target) || isUserContent(e.target)) return;
         const sel = window.getSelection();
         if (!sel?.rangeCount || sel.isCollapsed) {
-            const el = e.target.closest(wordSelector);
-            if (el && e.pointerType === 'touch') show(el.dataset.word, el.getBoundingClientRect(), el.dataset.reading, el.dataset.base, true, el.dataset);
+            const message = e.target.closest(messageSelector);
+            if (message && e.pointerType === 'touch' && !e.target.closest(excludedText)) {
+                inspect(message, e.clientX, e.clientY, true);
+            }
             return;
         }
         if (isUserContent(sel.anchorNode) || isUserContent(sel.focusNode)) return;
         const range = sel.getRangeAt(0);
-        const message = sel.anchorNode?.parentElement?.closest('#chat .mes_text, #chat .mes_reasoning');
-        if (!message?.contains(sel.focusNode)) return;
-        const fragment = range.cloneContents();
-        fragment.querySelectorAll('rt,rp').forEach(node => node.remove());
-        const word = fragment.textContent.trim();
-        if (!word || word.length > 64 || !/[ぁ-ヿ\p{Script=Han}]/u.test(word)) return;
-        const el = sel.anchorNode.parentElement.closest(wordSelector);
-        const data = el?.dataset.word === word ? el.dataset : {};
-        show(word, range.getBoundingClientRect(), data.reading, data.base, true, data);
+        const start = range.startContainer;
+        const el = start.nodeType === 1 ? start : start.parentElement;
+        const message = el?.closest(messageSelector);
+        if (!message?.contains(range.endContainer) || el.closest(excludedText)) return;
+        const word = range.toString().trim();
+        if (!word || word.length > 64 || !japanese.test(word)) return;
+        const hint = start.nodeType === 3 && start === range.endContainer
+            ? wordAtOffset(start.data, range.startOffset, tokenize) : null;
+        const data = hint?.surface === word ? hint : {};
+        show(word, range.getBoundingClientRect(), data.reading, data.base, true, data, start);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('scroll', e => { if (!tip.contains(e.target)) close(); }, true);

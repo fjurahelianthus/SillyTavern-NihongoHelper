@@ -1,4 +1,4 @@
-import { alignRuby, readerSpans, isUserContent } from './reader.js';
+import { alignRuby, isUserContent } from './reader.js';
 import { EXTENSION_NAME } from '../index.js';
 import { nihongoSettings } from './settings.js';
 import { getKnownKanji, getLearningKanji } from './kanji-state.js';
@@ -16,7 +16,7 @@ export function tokenizeSelection(text) {
 }
 
 function canAnnotate() {
-    return tokenizer && !nihongoSettings.readerPaused && (nihongoSettings.readerOnly || nihongoSettings.enabled);
+    return tokenizer && !nihongoSettings.readerOnly && nihongoSettings.enabled;
 }
 
 
@@ -164,7 +164,7 @@ function addFuriganaToText(text) {
     }
 
     const tokens = tokenizer.tokenize(text);
-    const spans = nihongoSettings.readerOnly ? readerSpans(tokens) : analyzeTokens(tokens);
+    const spans = analyzeTokens(tokens);
     const known = getKnownKanji();
     const learning = getLearningKanji();
     let result = '';
@@ -202,10 +202,6 @@ function addFuriganaToText(text) {
 
         // Build data attributes
         const attrs = [`data-word="${escapeAttr(surface)}"`];
-        if (span.potential) attrs.push(`data-potential="${escapeAttr(span.potential)}"`);
-        if (span.inflection) attrs.push(`data-inflection="${escapeAttr(span.inflection)}"`);
-        if (span.fallback) attrs.push(`data-fallback="${escapeAttr(span.fallback)}"`);
-        if (span.base && (span.base !== surface || span.potential)) attrs.push(`data-base="${escapeAttr(span.base)}"`);
         if (reading) attrs.push(`data-reading="${escapeAttr(reading)}"`);
 
         // Get POS from first token in span
@@ -328,16 +324,6 @@ function processMessageElement(element, force = false) {
     }
 }
 
-// Only undo our own wrappers. Original chat content and authored ruby stay intact.
-export function refreshReader() {
-    if (nihongoSettings.readerPaused) {
-        const chat = document.getElementById('chat');
-        if (chat) stripFurigana(chat);
-    } else {
-        processAllMessages();
-    }
-}
-
 /**
  * Processes all messages currently in the chat.
  * @param {boolean} [force=false] Force re-processing
@@ -395,7 +381,7 @@ function loadKuromojiScript() {
  * Loads the kuromoji tokenizer.
  * @returns {Promise<void>}
  */
-async function loadTokenizer() {
+export async function loadTokenizer() {
     if (tokenizer || tokenizerLoading) return;
     tokenizerLoading = true;
 

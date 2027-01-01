@@ -759,10 +759,13 @@ export async function injectSettingsUI() {
     if (!activeReaderMode) template.content.querySelector('#nihongo_reader_hint').remove();
     if (activeReaderMode) {
         template.content.querySelector('#nihongo_advanced').remove();
-        template.content.querySelector('[for="nihongo_helper_highlight_known"]').remove();
     }
     parent.appendChild(template.content);
 
+    if (activeReaderMode) {
+        uiInjected = true;
+        return;
+    }
     applySettingsToUI();
     registerSettingsEventListeners();
 

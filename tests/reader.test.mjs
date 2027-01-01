@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groupReadings, inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
+import { wordAtOffset, groupReadings, inflectionAt, isUserContent, allowsHover, alignRuby, candidates, readerSpans, shardKey, resolveSelection } from '../src/reader.js';
 
 const data = key => JSON.parse(readFileSync(new URL('../data/reader/' + key + '.json', import.meta.url)));
 const find = word => data(shardKey(word))[word];
@@ -176,4 +176,39 @@ test('numeral readings share one sense while additional meanings stay specific',
     assert.deepEqual(groups.find(g => g.gloss === '其一').readings, ['ひとつ']);
     assert.deepEqual(groups.find(g => g.gloss === '最、最好').readings, ['いっち']);
     assert.equal(groupReadings(Object.entries(find('二'))).filter(g => !g.namesOnly).length, 1);
+});
+
+test('hover resolves a word inside a long original text without processing history', () => {
+    const before = '昨日は雨だった。'.repeat(10000);
+    const after = '続き'.repeat(10000);
+    const text = before + '人気の店。' + after;
+    const tokenize = input => {
+        assert.equal(input, '人気の店');
+        return [
+            { surface_form: '人気', reading: 'ニンキ', pos: '名詞' },
+            { surface_form: 'の', reading: 'ノ', pos: '助詞' },
+            { surface_form: '店', reading: 'ミセ', pos: '名詞' },
+        ];
+    };
+    const hit = wordAtOffset(text, before.length + 1, tokenize);
+    assert.equal(hit.surface, '人気');
+    assert.equal(hit.offset, before.length);
+    assert.equal(hit.reading, 'にんき');
+    assert.equal(allowsHover(wordAtOffset(text, before.length + 2, tokenize).pos), false);
+    assert.equal(wordAtOffset('abc', 1, () => assert.fail('unexpected tokenization')), null);
+});
+
+test('hover limits long unpunctuated text and preserves conjugated span offsets', () => {
+    wordAtOffset('字'.repeat(100000), 50000, input => {
+        assert.equal(input.length, 192);
+        return [];
+    });
+    const text = '私が食べた。';
+    const hit = wordAtOffset(text, 4, () => [
+        token('私', '私', '名詞'), token('が', 'が', '助詞'),
+        token('食べ', '食べる', '動詞'), past,
+    ]);
+    assert.equal(hit.surface, '食べた');
+    assert.equal(hit.offset, 2);
+    assert.equal(hit.inflection, '过去');
 });

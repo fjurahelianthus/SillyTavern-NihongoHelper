@@ -1,6 +1,6 @@
 import { initSettings, injectSettingsUI, nihongoSettings } from './src/settings.js';
 import { initReader } from './src/reader.js';
-import { initFurigana, tokenizeSelection, refreshReader } from './src/furigana.js';
+import { initFurigana, tokenizeSelection, loadTokenizer } from './src/furigana.js';
 import { initKanjiManager } from './src/kanji-manager.js';
 import { loadKanjiState } from './src/kanji-state.js';
 import { injectWandMenu } from './src/wand-menu.js';
@@ -45,7 +45,9 @@ export async function init() {
         await injectSettingsUI();
         const closePopup = await initReader(tokenizeSelection, () => !nihongoSettings.readerPaused);
         installReaderSwitch(closePopup);
-        await initFurigana();
+        eventSource.on(event_types.CHAT_CHANGED, closePopup);
+        // No message formatter or history traversal in popup-only mode.
+        void loadTokenizer();
         initialized = true;
         return;
     }
@@ -148,7 +150,6 @@ function installReaderSwitch(closePopup) {
         nihongoSettings.readerPaused = !nihongoSettings.readerPaused;
         closePopup();
         update();
-        refreshReader();
     });
     update();
     host.append(button);
